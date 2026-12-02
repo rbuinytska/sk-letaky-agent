@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>SK Letáky — Porovnanie cien</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("sk_letaky_theme");
+        if (t === "dark" || (!t && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-title">
+        <span class="logo-dot">€</span>
+        <div>
+          <h1>SK Letáky</h1>
+          <p id="last-updated" class="subtitle">Načítavam údaje...</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-theme" class="btn btn-icon" type="button" title="Prepnúť tému">🌙</button>
+        <button id="btn-add-item" class="btn btn-secondary" type="button">+ Produkt</button>
+        <button id="btn-refresh" class="btn btn-primary" type="button">↻ Obnoviť</button>
+      </div>
+    </header>
+
+    <div id="offline-banner" class="banner banner-warn hidden">
+      Ste offline — zobrazujú sa uložené ceny, zaškrtnutia sa ukladajú lokálne.
+    </div>
+    <div id="refresh-banner" class="banner banner-info hidden"></div>
+
+    <main class="content">
+      <!-- TAB 1: BASKET -->
+      <section id="tab-basket" class="tab-panel active">
+        <div id="route-summary" class="card route-card"></div>
+
+        <div class="segmented" role="tablist">
+          <button class="seg-btn active" data-submode="compare" type="button">Porovnanie cien</button>
+          <button class="seg-btn" data-submode="instore" type="button">Som v obchode</button>
+        </div>
+
+        <div id="submode-compare" class="submode active">
+          <div id="watchlist-cards" class="cards-grid"></div>
+        </div>
+
+        <div id="submode-instore" class="submode">
+          <div id="instore-progress" class="card progress-card hidden"></div>
+          <div id="instore-lists" class="stack"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: SEARCH -->
+      <section id="tab-search" class="tab-panel">
+        <div class="card search-controls">
+          <input id="search-input" type="search" placeholder="Hľadať ručne (napr. maslo, mlieko, káva)..." autocomplete="off">
+          <div class="filter-row">
+            <div class="pills" id="search-cat-pills">
+              <button class="pill active" data-cat="" type="button">Všetky kategórie</button>
+              <button class="pill" data-cat="meat" type="button">🥩 Mäso</button>
+              <button class="pill" data-cat="dairy" type="button">🥛 Mliečne</button>
+              <button class="pill" data-cat="produce" type="button">🍎 Ovocie/Zelenina</button>
+              <button class="pill" data-cat="bakery_grocery" type="button">🍞 Pečivo/Potraviny</button>
+              <button class="pill" data-cat="drinks" type="button">☕ Nápoje</button>
+              <button class="pill" data-cat="sweets" type="button">🍫 Sladkosti</button>
+              <button class="pill" data-cat="household" type="button">🧻 Drogéria</button>
+            </div>
+            <div class="pills" id="search-store-pills">
+              <button class="pill active" data-store="" type="button">Všetky obchody</button>
+              <button class="pill" data-store="lidl" type="button">Lidl</button>
+              <button class="pill" data-store="kaufland" type="button">Kaufland</button>
+              <button class="pill" data-store="tesco" type="button">Tesco</button>
+              <button class="pill" data-store="billa" type="button">Billa</button>
+            </div>
+            <div class="filter-extras">
+              <input id="search-max-price" type="number" step="0.5" min="0" placeholder="Max. €">
+              <select id="search-sort">
+                <option value="unit_price">Najlacnejšie za jedn.</option>
+                <option value="price">Najlacnejšie za bal.</option>
+                <option value="discount">Najväčšia zľava %</option>
+              </select>
+              <label class="inline-check">
+                <input type="checkbox" id="search-only-active">
+                <span>Aktuálne dnes</span>
+              </label>
+              <label class="inline-check">
+                <input type="checkbox" id="search-only-discounted">
+                <span>So zľavou %</span>
+              </label>
+              <label class="inline-check">
+                <input type="checkbox" id="search-only-loyalty">
+                <span>S kartou</span>
+              </label>
+            </div>
+          </div>
+        </div>
+        <div id="search-meta" class="muted-meta"></div>
+        <div id="search-results" class="cards-grid"></div>
+      </section>
+
+      <!-- TAB 3: DISCOUNTS & TARGETS -->
+      <section id="tab-deals" class="tab-panel">
+        <div class="card">
+          <h2>🎯 Cieľové ceny (limity)</h2>
+          <p class="hint">Nastavte maximálnu cenu za kg / l / ks — výhodné ponuky sa zvýraznia ikonou 🔥.</p>
+          <div id="targets-list" class="targets-grid"></div>
+        </div>
+
+        <div class="card">
+          <h2>🔥 Top 20 zliav týždňa</h2>
+          <div id="top-discounts" class="cards-grid"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: SETTINGS -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="card">
+          <h2>🏪 Obchody</h2>
+          <p class="hint">Vypnite reťazce, do ktorých neplánujete ísť — optimálna trasa sa hneď prepočíta.</p>
+          <div id="settings-stores" class="toggle-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>🪪 Vernostné karty</h2>
+          <p class="hint">Zohľadňujú sa pri výpočte efektívnej ceny.</p>
+          <div id="settings-cards" class="toggle-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>📡 Stav sťahovania letákov</h2>
+          <div id="parser-health" class="stack"></div>
+          <p class="hint note-box">
+            Agregátory zobrazujú hlavnú akciovú cenu a označujú karty (Lidl Plus, Clubcard, Kaufland Card, Billa Bonus), ak je označenie uvedené v texte ponuky.
+          </p>
+        </div>
+
+        <div class="card">
+          <h2>📱 Inštalácia do mobilu (PWA)</h2>
+          <p class="hint">
+            Otvorte aplikáciu cez HTTPS na GitHub Pages (alebo lokálne) a zvoľte
+            <strong>„Inštalovať aplikáciu“ / „Pridať na plochu“</strong> — nákupný zoznam bude fungovať ako bežná appka aj offline v obchode.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" role="navigation">
+      <button class="nav-btn active" data-tab="basket" type="button">
+        <span class="nav-ico">🛒</span><span>Košík</span>
+      </button>
+      <button class="nav-btn" data-tab="search" type="button">
+        <span class="nav-ico">🔍</span><span>Hľadať</span>
+      </button>
+      <button class="nav-btn" data-tab="deals" type="button">
+        <span class="nav-ico">🔥</span><span>Zľavy</span>
+      </button>
+      <button class="nav-btn" data-tab="settings" type="button">
+        <span class="nav-ico">⚙️</span><span>Nastavenia</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ADD WATCHLIST ITEM MODAL -->
+  <div id="modal-add" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Pridať produkt do košíka</h3>
+        <button id="modal-close" class="icon-btn" type="button">✕</button>
+      </div>
+      <form id="form-add-item" class="form-stack">
+        <label>
+          <span>Názov produktu</span>
+          <input name="name_ru" required placeholder="Napr.: Losos filety">
+        </label>
+        <label>
+          <span>Kľúčové slová (oddelené čiarkou)</span>
+          <input name="include_keywords" required placeholder="losos, filety z lososa">
+        </label>
+        <label>
+          <span>Vylúčiť slová (oddelené čiarkou, voliteľné)</span>
+          <input name="exclude_keywords" placeholder="pomazanka, pasteta">
+        </label>
+        <label>
+          <span>URL slug pre agregátory (voliteľné)</span>
+          <input name="query_slugs" placeholder="losos">
+        </label>
+        <label>
+          <span>Jednotka porovnania</span>
+          <select name="preferred_unit">
+            <option value="kg">Za 1 kg (kg)</option>
+            <option value="l">Za 1 l (l)</option>
+            <option value="ks">Za 1 ks (ks)</option>
+          </select>
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="modal-cancel" class="btn btn-secondary">Zrušiť</button>
+          <button type="submit" class="btn btn-primary">Uložiť</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- IMAGE LIGHTBOX MODAL -->
+  <div id="modal-image" class="modal lightbox hidden" role="dialog" aria-modal="true">
+    <div class="modal-card lightbox-card">
+      <div class="modal-head">
+        <span id="lightbox-caption" class="lightbox-caption"></span>
+        <button id="lightbox-close" class="icon-btn" type="button" aria-label="Zavrieť">✕</button>
+      </div>
+      <img id="lightbox-img" src="" alt="">
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

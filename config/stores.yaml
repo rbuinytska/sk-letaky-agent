@@ -1,0 +1,19 @@
+# Настройки магазинов и источников
+enabled_stores:
+  - lidl
+  - kaufland
+  - tesco
+  - billa
+
+# Ваши карты лояльности (учитываются при расчёте эффективной цены)
+owned_loyalty_cards:
+  - "Lidl Plus"
+  - "Kaufland Card"
+  - "Clubcard"
+  - "Billa Bonus"
+
+# Максимум страниц на магазин для Zlacnene (по 20 товаров на страницу)
+zlacnene_max_pages: 5
+
+# Кэширование HTTP-ответов (часов)
+cache_ttl_hours: 12

@@ -1,0 +1,360 @@
+# Konfigurácia sledovaných produktov (nákupný košík)
+# Vyhľadávanie funguje bez ohľadu na slovenskú diakritiku (á -> a, č -> c atď.).
+# query_slugs: URL slugy produktov pre agregátory (Kimbino / KompasZliav).
+# include_keywords: aspoň jedno kľúčové slovo alebo fráza sa musí nachádzať v názve produktu.
+# exclude_keywords: ak sa nachádza niektoré z týchto slov, produkt sa vylúči.
+# preferred_unit: cieľová jednotka porovnania ceny ('kg', 'l', 'ks').
+
+items:
+  - id: kuracie_prsia
+    name_ru: "Kuracie prsia / rezne"
+    query_slugs: ["kuracie-prsia"]
+    include_keywords:
+      - "kuracie prsia"
+      - "kuracie prsne rezne"
+      - "kuraci rezen"
+    exclude_keywords:
+      - "pasteta"
+      - "narez"
+      - "sunka"
+      - "nugetky"
+      - "polievka"
+      - "salat"
+    preferred_unit: "kg"
+
+  - id: bravcove_maso
+    name_ru: "Bravčové mäso (krkovička / karé / plece)"
+    query_slugs: ["bravcove-kare", "bravcove-maso"]
+    include_keywords:
+      - "bravcova krkovicka"
+      - "bravcove kare"
+      - "bravcove plece"
+      - "bravcove stehno"
+      - "bravcove maso"
+    exclude_keywords:
+      - "sunka"
+      - "klobasa"
+      - "pasteta"
+      - "slanina"
+      - "narez"
+      - "konzerva"
+      - "v skle"
+    preferred_unit: "kg"
+
+  - id: mlieko
+    name_ru: "Mlieko (1,5 % / 3,5 %)"
+    query_slugs: ["mlieko"]
+    include_keywords:
+      - "trvanlive mlieko"
+      - "cerstve mlieko"
+      - "plnotucne mlieko"
+      - "polotucne mlieko"
+      - "delaktozovane mlieko"
+      - "mlieko 1,5"
+      - "mlieko 3,5"
+    exclude_keywords:
+      - "telove"
+      - "kondenzovane"
+      - "kokosove"
+      - "mandlove"
+      - "ovsene"
+      - "sojove"
+      - "cokoladove"
+      - "do kavy"
+      - "odlicovacie"
+      - "cistiace"
+      - "opalovacie"
+      - "dojcienske"
+      - "kefir"
+    preferred_unit: "l"
+
+  - id: maslo
+    name_ru: "Maslo (82 %)"
+    query_slugs: ["maslo"]
+    include_keywords:
+      - "maslo"
+    exclude_keywords:
+      - "arasidove"
+      - "orechove"
+      - "mandlove"
+      - "telove"
+      - "kakaove"
+      - "bambucke"
+      - "pomazankove"
+      - "rastlinne"
+      - "margarin"
+      - "cesnakove"
+      - "bylinkove"
+      - "susienky"
+      - "porcie"
+      - "croissant"
+      - "fazula"
+      - "maslov"
+    preferred_unit: "kg"
+
+  - id: vajcia
+    name_ru: "Vajcia slepačie"
+    query_slugs: ["vajcia"]
+    include_keywords:
+      - "vajcia"
+      - "slepacie vajcia"
+    exclude_keywords:
+      - "cokoladove"
+      - "kinder"
+      - "cestoviny"
+      - "majoneza"
+      - "liker"
+    preferred_unit: "ks"
+
+  - id: syr_tvrdy
+    name_ru: "Tvrdý syr (Eidam / Gouda)"
+    query_slugs: ["eidam", "syr"]
+    include_keywords:
+      - "eidam"
+      - "gouda"
+      - "edam"
+      - "emental"
+    exclude_keywords:
+      - "taveny"
+      - "niva"
+      - "hermelin"
+      - "bryndza"
+      - "omacka"
+      - "obalovany"
+      - "vyprazany"
+    preferred_unit: "kg"
+
+  - id: biely_jogurt
+    name_ru: "Biely jogurt"
+    query_slugs: ["jogurt"]
+    include_keywords:
+      - "biely jogurt"
+      - "jogurt biely"
+      - "grecky jogurt"
+      - "grecky jogurt biely"
+    exclude_keywords:
+      - "jahod"
+      - "cokolad"
+      - "vanilk"
+      - "ovocn"
+    preferred_unit: "kg"
+
+  - id: tvaroh
+    name_ru: "Tvaroh"
+    query_slugs: ["tvaroh"]
+    include_keywords:
+      - "tvaroh"
+    exclude_keywords:
+      - "tvarohacik"
+      - "termix"
+      - "dezert"
+      - "kolac"
+      - "strudla"
+      - "knedla"
+    preferred_unit: "kg"
+
+  - id: chlieb
+    name_ru: "Chlieb"
+    query_slugs: ["chlieb"]
+    include_keywords:
+      - "chlieb"
+    exclude_keywords:
+      - "chlebicek"
+      - "chlebicky"
+      - "knackebrot"
+      - "struhanka"
+    preferred_unit: "kg"
+
+  - id: banany
+    name_ru: "Banány"
+    query_slugs: ["banany"]
+    include_keywords:
+      - "banany"
+    exclude_keywords:
+      - "cipsy"
+      - "susene"
+      - "dzus"
+      - "pyre"
+      - "jogurt"
+      - "cokolad"
+      - "poleve"
+    preferred_unit: "kg"
+
+  - id: jablka
+    name_ru: "Jablká"
+    query_slugs: ["jablka"]
+    include_keywords:
+      - "jablka"
+    exclude_keywords:
+      - "dzus"
+      - "jablkov"
+      - "mus"
+      - "pyre"
+      - "ocot"
+      - "strudla"
+      - "susene"
+    preferred_unit: "kg"
+
+  - id: paradajky
+    name_ru: "Paradajky"
+    query_slugs: ["paradajky"]
+    include_keywords:
+      - "paradajky"
+      - "cherry paradajky"
+    exclude_keywords:
+      - "pretlak"
+      - "pasata"
+      - "passata"
+      - "omacka"
+      - "kecup"
+      - "konzerv"
+      - "krajane"
+      - "lupane"
+      - "drvene"
+      - "susene"
+      - "polievka"
+    preferred_unit: "kg"
+
+  - id: zemiaky
+    name_ru: "Zemiaky"
+    query_slugs: ["zemiaky"]
+    include_keywords:
+      - "zemiaky"
+    exclude_keywords:
+      - "cipsy"
+      - "lupienky"
+      - "hranolky"
+      - "knedla"
+      - "placky"
+      - "kasa"
+      - "salat"
+    preferred_unit: "kg"
+
+  - id: olej
+    name_ru: "Olej (slnečnicový / repkový)"
+    query_slugs: ["olej"]
+    include_keywords:
+      - "slnecnicovy olej"
+      - "repkovy olej"
+      - "rastlinny olej"
+      - "olej slnecnicovy"
+      - "olej repkovy"
+    exclude_keywords:
+      - "motorovy"
+      - "telovy"
+      - "vlasovy"
+      - "masazny"
+      - "etericky"
+      - "tuniak"
+      - "sardinky"
+    preferred_unit: "l"
+
+  - id: cestoviny
+    name_ru: "Cestoviny / špagety"
+    query_slugs: ["cestoviny"]
+    include_keywords:
+      - "cestoviny"
+      - "spagety"
+      - "penne"
+      - "fusilli"
+      - "kolienka"
+    exclude_keywords:
+      - "omacka"
+      - "polievka"
+      - "salat"
+    preferred_unit: "kg"
+
+  - id: ryza
+    name_ru: "Ryža"
+    query_slugs: ["ryza"]
+    include_keywords:
+      - "ryza"
+    exclude_keywords:
+      - "mliecna ryza"
+      - "ryzove chlebicky"
+      - "ryzovy napoj"
+      - "ryzove mlieko"
+      - "ryzova muka"
+      - "ryzovy papier"
+      - "cokolad"
+    preferred_unit: "kg"
+
+  - id: muka
+    name_ru: "Pšeničná múka"
+    query_slugs: ["muka"]
+    include_keywords:
+      - "hladka muka"
+      - "polohruba muka"
+      - "hruba muka"
+      - "psenicna muka"
+      - "muka hladka"
+      - "muka polohruba"
+      - "muka hruba"
+    exclude_keywords:
+      - "mandlova"
+      - "kokosova"
+      - "zmes"
+    preferred_unit: "kg"
+
+  - id: cukor
+    name_ru: "Cukor"
+    query_slugs: ["cukor"]
+    include_keywords:
+      - "krystalovy cukor"
+      - "praskovy cukor"
+      - "trstinovy cukor"
+      - "cukor krystal"
+      - "cukor praskovy"
+    exclude_keywords:
+      - "vanilkovy"
+      - "skoricovy"
+      - "zelirovaci"
+      - "bez cukru"
+    preferred_unit: "kg"
+
+  - id: kava
+    name_ru: "Káva (zrnková / mletá)"
+    query_slugs: ["kava"]
+    include_keywords:
+      - "zrnkova kava"
+      - "mleta kava"
+      - "kava zrnkova"
+      - "kava mleta"
+      - "kava rosso"
+      - "espresso"
+    exclude_keywords:
+      - "kapsule"
+      - "instantna"
+      - "3v1"
+      - "2v1"
+      - "cukriky"
+      - "napoj"
+      - "kavovar"
+    preferred_unit: "kg"
+
+  - id: toaletny_papier
+    name_ru: "Toaletný papier"
+    query_slugs: ["toaletny-papier"]
+    include_keywords:
+      - "toaletny papier"
+    exclude_keywords:
+      - "vlhceny"
+    preferred_unit: "ks"
+
+  - id: praci_gel
+    name_ru: "Prací gél / kapsuly"
+    query_slugs: ["persil", "ariel", "perwoll", "praci-prostriedok"]
+    include_keywords:
+      - "praci gel"
+      - "gel na pranie"
+      - "praci prostriedok"
+      - "persil"
+      - "ariel"
+      - "perwoll"
+      - "pracie kapsule"
+      - "kapsule na pranie"
+    exclude_keywords:
+      - "avivaz"
+      - "cistic pracky"
+      - "na zaclony"
+    preferred_unit: "l"
