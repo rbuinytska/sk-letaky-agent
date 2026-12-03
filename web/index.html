@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f766e">
+  <meta name="theme-color" content="#f7f8f6" id="meta-theme-color">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>SK Letáky — Porovnanie cien</title>
@@ -17,6 +17,7 @@
         var t = localStorage.getItem("sk_letaky_theme");
         if (t === "dark" || (!t && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
           document.documentElement.setAttribute("data-theme", "dark");
+          document.getElementById("meta-theme-color").setAttribute("content", "#16191a");
         }
       } catch (e) {}
     })();
@@ -33,9 +34,18 @@
         </div>
       </div>
       <div class="topbar-actions">
-        <button id="btn-theme" class="btn btn-icon" type="button" title="Prepnúť tému">🌙</button>
-        <button id="btn-add-item" class="btn btn-secondary" type="button">+ Produkt</button>
-        <button id="btn-refresh" class="btn btn-primary" type="button">↻ Obnoviť</button>
+        <button id="btn-theme" class="btn btn-icon" type="button" title="Prepnúť tému" aria-label="Prepnúť tému">
+          <svg class="ico ico-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.1A8.5 8.5 0 0 1 9.9 3.5a8.5 8.5 0 1 0 10.6 10.6z"/></svg>
+          <svg class="ico ico-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+        <button id="btn-add-item" class="btn btn-icon btn-labeled" type="button" title="Pridať produkt" aria-label="Pridať produkt">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span class="btn-label">Produkt</span>
+        </button>
+        <button id="btn-refresh" class="btn btn-icon btn-primary btn-labeled" type="button" title="Obnoviť dáta" aria-label="Obnoviť dáta">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.35-5.65"/><path d="M20 4v5h-5"/></svg>
+          <span class="btn-label" id="btn-refresh-label">Obnoviť</span>
+        </button>
       </div>
     </header>
 
@@ -67,10 +77,13 @@
       <!-- TAB 2: SEARCH -->
       <section id="tab-search" class="tab-panel">
         <div class="card search-controls">
-          <input id="search-input" type="search" placeholder="Hľadať ručne (napr. maslo, mlieko, káva)..." autocomplete="off">
+          <div class="search-box">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="search-input" type="search" placeholder="Maslo, mlieko, káva…" autocomplete="off" aria-label="Hľadať ponuky">
+          </div>
           <div class="filter-row">
             <div class="pills" id="search-cat-pills">
-              <button class="pill active" data-cat="" type="button">Všetky kategórie</button>
+              <button class="pill active" data-cat="" type="button">Všetko</button>
               <button class="pill" data-cat="meat" type="button">🥩 Mäso</button>
               <button class="pill" data-cat="dairy" type="button">🥛 Mliečne</button>
               <button class="pill" data-cat="produce" type="button">🍎 Ovocie/Zelenina</button>
@@ -114,34 +127,32 @@
 
       <!-- TAB 3: DISCOUNTS & TARGETS -->
       <section id="tab-deals" class="tab-panel">
-        <div class="card">
-          <h2>🎯 Cieľové ceny (limity)</h2>
-          <p class="hint">Nastavte maximálnu cenu za kg / l / ks — výhodné ponuky sa zvýraznia ikonou 🔥.</p>
-          <div id="targets-list" class="targets-grid"></div>
-        </div>
+        <h2 class="section-title" style="margin-top:4px">Top 20 zliav týždňa</h2>
+        <div id="top-discounts" class="cards-grid"></div>
 
+        <h2 class="section-title">Cieľové ceny</h2>
         <div class="card">
-          <h2>🔥 Top 20 zliav týždňa</h2>
-          <div id="top-discounts" class="cards-grid"></div>
+          <p class="hint">Nastavte maximálnu cenu za kg / l / ks — keď ju ponuka dosiahne, karta v košíku sa zvýrazní.</p>
+          <div id="targets-list" class="targets-grid"></div>
         </div>
       </section>
 
       <!-- TAB 4: SETTINGS -->
       <section id="tab-settings" class="tab-panel">
         <div class="card">
-          <h2>🏪 Obchody</h2>
+          <h2>Obchody</h2>
           <p class="hint">Vypnite reťazce, do ktorých neplánujete ísť — optimálna trasa sa hneď prepočíta.</p>
           <div id="settings-stores" class="toggle-list"></div>
         </div>
 
         <div class="card">
-          <h2>🪪 Vernostné karty</h2>
+          <h2>Vernostné karty</h2>
           <p class="hint">Zohľadňujú sa pri výpočte efektívnej ceny.</p>
           <div id="settings-cards" class="toggle-list"></div>
         </div>
 
         <div class="card">
-          <h2>📡 Stav sťahovania letákov</h2>
+          <h2>Stav sťahovania letákov</h2>
           <div id="parser-health" class="stack"></div>
           <p class="hint note-box">
             Agregátory zobrazujú hlavnú akciovú cenu a označujú karty (Lidl Plus, Clubcard, Kaufland Card, Billa Bonus), ak je označenie uvedené v texte ponuky.
@@ -149,7 +160,7 @@
         </div>
 
         <div class="card">
-          <h2>📱 Inštalácia do mobilu (PWA)</h2>
+          <h2>Inštalácia do mobilu</h2>
           <p class="hint">
             Otvorte aplikáciu cez HTTPS na GitHub Pages (alebo lokálne) a zvoľte
             <strong>„Inštalovať aplikáciu“ / „Pridať na plochu“</strong> — nákupný zoznam bude fungovať ako bežná appka aj offline v obchode.
@@ -160,16 +171,16 @@
 
     <nav class="bottom-nav" role="navigation">
       <button class="nav-btn active" data-tab="basket" type="button">
-        <span class="nav-ico">🛒</span><span>Košík</span>
+        <span class="nav-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.3 11.6a1.6 1.6 0 0 0 1.6 1.3h9a1.6 1.6 0 0 0 1.6-1.2L21.5 7H5.9"/></svg></span><span>Košík</span>
       </button>
       <button class="nav-btn" data-tab="search" type="button">
-        <span class="nav-ico">🔍</span><span>Hľadať</span>
+        <span class="nav-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span>Hľadať</span>
       </button>
       <button class="nav-btn" data-tab="deals" type="button">
-        <span class="nav-ico">🔥</span><span>Zľavy</span>
+        <span class="nav-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg></span><span>Zľavy</span>
       </button>
       <button class="nav-btn" data-tab="settings" type="button">
-        <span class="nav-ico">⚙️</span><span>Nastavenia</span>
+        <span class="nav-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-6M4 10V4M12 20v-8M12 8V4M20 20v-4M20 12V4M2 14h4M10 8h4M18 16h4"/></svg></span><span>Nastavenia</span>
       </button>
     </nav>
   </div>
@@ -179,7 +190,7 @@
     <div class="modal-card">
       <div class="modal-head">
         <h3>Pridať produkt do košíka</h3>
-        <button id="modal-close" class="icon-btn" type="button">✕</button>
+        <button id="modal-close" class="icon-btn" type="button" aria-label="Zavrieť"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
       <form id="form-add-item" class="form-stack">
         <label>
@@ -219,7 +230,7 @@
     <div class="modal-card lightbox-card">
       <div class="modal-head">
         <span id="lightbox-caption" class="lightbox-caption"></span>
-        <button id="lightbox-close" class="icon-btn" type="button" aria-label="Zavrieť">✕</button>
+        <button id="lightbox-close" class="icon-btn" type="button" aria-label="Zavrieť"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
       <img id="lightbox-img" src="" alt="">
     </div>

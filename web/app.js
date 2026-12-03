@@ -126,6 +126,69 @@ function fmtPack(offer) {
     : `${offer.pack_value} ${offer.pack_unit}`;
 }
 
+const ICONS = {
+  check: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  chevron: '<svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+  calendar: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  card: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19"/></svg>',
+  trash: '<svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
+  plus: '<svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+};
+
+function parseIsoDate(iso) {
+  if (!iso) return null;
+  const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number);
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d);
+}
+
+function fmtDay(iso) {
+  const dt = parseIsoDate(iso);
+  return dt ? `${dt.getDate()}. ${dt.getMonth() + 1}.` : "";
+}
+
+function daysFromToday(iso) {
+  const dt = parseIsoDate(iso);
+  if (!dt) return null;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((dt - today) / 86400000);
+}
+
+// Returns {text, cls} describing an offer's validity, or null.
+function fmtValidity(offer) {
+  if (!offer) return null;
+  const startIn = daysFromToday(offer.valid_from);
+  if (startIn !== null && startIn > 0) {
+    return { text: startIn === 1 ? "od zajtra" : `od ${fmtDay(offer.valid_from)}`, cls: "meta-upcoming" };
+  }
+  const endIn = daysFromToday(offer.valid_to);
+  if (endIn === null) return null;
+  if (endIn < 0) return { text: "skončila", cls: "meta-ending" };
+  if (endIn === 0) return { text: "končí dnes", cls: "meta-ending" };
+  if (endIn === 1) return { text: "končí zajtra", cls: "meta-ending" };
+  return { text: `do ${fmtDay(offer.valid_to)}`, cls: "" };
+}
+
+function validityHtml(offer) {
+  const v = fmtValidity(offer);
+  return v ? `<span class="meta-item ${v.cls}">${ICONS.calendar}${esc(v.text)}</span>` : "";
+}
+
+function fmtUpdated(isoTs) {
+  const dt = new Date(isoTs);
+  if (Number.isNaN(dt.getTime())) return String(isoTs || "").slice(0, 16).replace("T", " ");
+  const time = dt.toLocaleTimeString("sk-SK", { hour: "numeric", minute: "2-digit" });
+  const diff = daysFromToday(`${dt.getFullYear()}-${dt.getMonth() + 1}-${dt.getDate()}`);
+  if (diff === 0) return `dnes ${time}`;
+  if (diff === -1) return `včera ${time}`;
+  return `${dt.getDate()}. ${dt.getMonth() + 1}. ${time}`;
+}
+
+function bestPriceText(offer) {
+  return fmtUnit(offer) !== "—" ? fmtUnit(offer) : fmtPrice(offer.effective_price_eur);
+}
+
 function storeBadge(store) {
   return `<span class="badge store-${esc(store)}">${esc(STORE_LABELS[store] || store)}</span>`;
 }
@@ -155,7 +218,11 @@ function updateOnlineStatus() {
 
 function updateThemeButton() {
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
-  document.getElementById("btn-theme").textContent = isDark ? "☀️" : "🌙";
+  const label = isDark ? "Svetlá téma" : "Tmavá téma";
+  const btn = document.getElementById("btn-theme");
+  btn.title = label;
+  btn.setAttribute("aria-label", label);
+  document.getElementById("meta-theme-color")?.setAttribute("content", isDark ? "#16191a" : "#f7f8f6");
 }
 
 function toggleTheme() {
@@ -421,7 +488,10 @@ async function detectBackendAndLoad() {
   }
 
   const btnRef = document.getElementById("btn-refresh");
-  btnRef.textContent = state.hasApi ? "🔄 Aktualizovať" : "↻ Obnoviť dáta";
+  const refLabel = state.hasApi ? "Stiahnuť nové letáky" : "Obnoviť dáta";
+  btnRef.title = refLabel;
+  btnRef.setAttribute("aria-label", refLabel);
+  document.getElementById("btn-refresh-label").textContent = state.hasApi ? "Aktualizovať" : "Obnoviť";
 
   await loadBundle(false);
 }
@@ -501,9 +571,10 @@ function renderAll() {
 
   const upd = document.getElementById("last-updated");
   if (d.run) {
-    upd.textContent = `Aktualizované: ${d.run.finished_at.slice(0, 16).replace("T", " ")} · ${d.run.total_offers} ponúk`;
+    upd.textContent = `Ceny ${fmtUpdated(d.run.finished_at)} · ${d.run.total_offers} ponúk`;
+    upd.title = `Aktualizované: ${d.run.finished_at}`;
   } else {
-    upd.textContent = "Žiadne údaje — kliknite na „Obnoviť“";
+    upd.textContent = "Žiadne údaje — obnovte dáta";
   }
 
   renderRouteSummary(d);
@@ -526,26 +597,47 @@ function renderRouteSummary(d) {
   const bestSingle = entries[0];
   const two = plan.best_two_stores;
 
+  const total = plan.total_items || 0;
+  if (!total) {
+    el.innerHTML = `
+      <div class="route-top"><span class="route-eyebrow">Najlacnejší nákup</span></div>
+      <div class="route-alt" style="border:none;margin:6px 0 0;padding:0">Košík je prázdny — označte produkty nižšie.</div>
+    `;
+    return;
+  }
+
+  // Primary = best 2-store combo if available, otherwise best single store.
+  const primary = two
+    ? { stores: two.stores, covered: two.covered, total: two.total }
+    : bestSingle
+      ? { stores: [bestSingle[0]], covered: bestSingle[1].covered, total: bestSingle[1].total }
+      : null;
+
+  const showAlt = two && bestSingle;
+
   el.innerHTML = `
-    <h2>🧭 Optimálna trasa (${plan.items_covered || 0} z ${plan.total_items || 0} v košíku)</h2>
-    <div class="route-grid">
-      <div class="route-box">
-        <strong>1 obchod</strong>
-        <span>${
-          bestSingle
-            ? `${STORE_LABELS[bestSingle[0]] || bestSingle[0]}: ${bestSingle[1].covered}/${plan.total_items} pol. (~${fmtPrice(bestSingle[1].total)})`
-            : "Žiadne údaje"
-        }</span>
-      </div>
-      <div class="route-box">
-        <strong>Kombinácia 2 obchodov</strong>
-        <span>${
-          two
-            ? `${two.stores.map((s) => STORE_LABELS[s] || s).join(" + ")}: ${two.covered}/${plan.total_items} pol. (~${fmtPrice(two.total)})`
-            : "Zapnite aspoň 2 obchody"
-        }</span>
-      </div>
+    <div class="route-top">
+      <span class="route-eyebrow">${two ? "Najlacnejší nákup v 2 obchodoch" : "Najlacnejší nákup"}</span>
+      ${primary ? `<span class="route-coverage num">${primary.covered}/${total} pol.</span>` : ""}
     </div>
+    ${
+      primary
+        ? `
+      <div class="route-total num">~${fmtPrice(primary.total)}</div>
+      <div class="route-stores">${primary.stores.map(storeBadge).join('<span aria-hidden="true">+</span>')}</div>
+    `
+        : `<div class="route-alt" style="border:none;margin:6px 0 0;padding:0">Žiadne údaje pre zapnuté obchody.</div>`
+    }
+    ${
+      showAlt
+        ? `
+      <div class="route-alt">
+        <span>Len 1 obchod: <strong>${esc(STORE_LABELS[bestSingle[0]] || bestSingle[0])}</strong></span>
+        <span class="num">${bestSingle[1].covered}/${total} pol. · ~${fmtPrice(bestSingle[1].total)}</span>
+      </div>
+    `
+        : ""
+    }
   `;
 }
 
@@ -565,80 +657,94 @@ function renderWatchlistCards(d) {
       const ru = item.runner_up;
       const packStr = fmtPack(b);
       const loyHtml = b.loyalty_program
-        ? `<span class="chip chip-loyalty">🪪 ${esc(b.loyalty_program)}${b.card_missing ? " (bez karty)" : ""}</span>`
+        ? `<span class="meta-item" style="color:var(--loyalty)">${ICONS.card}${esc(b.loyalty_program)}${b.card_missing ? " (bez karty)" : ""}</span>`
         : "";
-      const fireHtml = item.target_hit ? `<span class="chip chip-fire">🔥 Cieľ ≤ ${fmtPrice(item.target_price)}</span>` : "";
+      const fireHtml = item.target_hit ? `<span class="chip chip-fire">Cieľ ≤ ${fmtPrice(item.target_price)}</span>` : "";
       const saveHtml = item.savings
-        ? `<span class="chip chip-save">Ušetríte ${fmtPrice(item.savings.diff)}/${esc(item.savings.unit)}</span>`
+        ? `<span class="chip chip-save num">−${fmtPrice(item.savings.diff)}/${esc(item.savings.unit)}</span>`
         : "";
-      const dates = b.valid_from && b.valid_to ? `${b.valid_from} – ${b.valid_to}` : b.valid_to ? `do ${b.valid_to}` : "";
+      const ruHtml = ru
+        ? `<span class="meta-item num">2. ${esc(STORE_LABELS[ru.store] || ru.store)} ${bestPriceText(ru)}</span>`
+        : "";
 
       const drawerRows = (item.matches || [])
         .map(
-          (m) => `
-          <div class="drawer-row">
-            <span>${storeBadge(m.store)} ${esc(m.raw_name)}</span>
-            <strong>${fmtUnit(m) !== "—" ? fmtUnit(m) : fmtPrice(m.effective_price_eur)} (${fmtPrice(m.effective_price_eur)})</strong>
+          (m, idx) => `
+          <div class="drawer-row ${idx === 0 ? "is-best" : ""}">
+            <span class="drawer-name">${storeBadge(m.store)}<span>${esc(m.raw_name)}</span></span>
+            <span class="drawer-price">
+              <strong>${bestPriceText(m)}</strong>
+              ${fmtUnit(m) !== "—" ? `<small>${fmtPrice(m.effective_price_eur)}</small>` : ""}
+            </span>
           </div>
         `
         )
         .join("");
 
       return `
-        <div class="offer-card ${item.target_hit ? "target-hit" : ""}">
+        <article class="offer-card ${item.target_hit ? "target-hit" : ""} ${item.in_basket ? "" : "is-off"}">
           <div class="card-media-row">
             ${renderThumb(b, false)}
             <div class="card-media-body">
-              <div class="offer-head">
-                <div class="offer-title-wrap">
-                  <input type="checkbox" class="basket-toggle" data-id="${esc(item.id)}" ${item.in_basket ? "checked" : ""} title="Zahrnúť do košíka">
-                  <span class="offer-title">${esc(item.name_ru)}</span>
+              <h3 class="offer-title">${esc(item.name_ru)}</h3>
+              <div class="offer-price-row">
+                <div class="offer-tags">
                   ${storeBadge(b.store)}
                   ${saveHtml}
                   ${fireHtml}
                 </div>
                 <div class="offer-price-col">
-                  <div class="unit-price">${fmtUnit(b) !== "—" ? fmtUnit(b) : fmtPrice(b.effective_price_eur)}</div>
+                  <div class="unit-price">${bestPriceText(b)}</div>
                   <div class="pack-price">${fmtPrice(b.effective_price_eur)}${packStr ? ` · ${esc(packStr)}` : ""}</div>
                 </div>
               </div>
-              <div class="offer-raw">${esc(b.raw_name)}</div>
-              <div class="offer-meta">
-                ${loyHtml}
-                ${dates ? `<span class="chip">📅 ${esc(dates)}</span>` : ""}
-                ${ru ? `<span>2. miesto: ${esc(STORE_LABELS[ru.store] || ru.store)} ${fmtUnit(ru) !== "—" ? fmtUnit(ru) : fmtPrice(ru.effective_price_eur)}</span>` : ""}
-              </div>
-              <div class="offer-actions">
-                <button class="btn btn-secondary toggle-drawer" data-id="${esc(item.id)}" type="button">Všetky ponuky (${item.matches.length})</button>
-                <button class="btn btn-danger-ghost delete-watch" data-id="${esc(item.id)}" type="button">Odstrániť</button>
-              </div>
             </div>
           </div>
-          <div class="drawer hidden" id="drawer-${esc(item.id)}">${drawerRows}</div>
-        </div>
+          <div class="offer-raw" title="${esc(b.raw_name)}">${esc(b.raw_name)}</div>
+          <div class="offer-meta">
+            ${validityHtml(b)}
+            ${loyHtml}
+            ${ruHtml}
+          </div>
+          <div class="offer-actions">
+            <label class="basket-chip">
+              <input type="checkbox" class="basket-toggle" data-id="${esc(item.id)}" ${item.in_basket ? "checked" : ""}>
+              <span class="tick">${ICONS.check}</span>
+              <span class="label-on">V košíku</span><span class="label-off">Pridať do košíka</span>
+            </label>
+            <button class="btn btn-ghost toggle-drawer" data-id="${esc(item.id)}" type="button" aria-expanded="false" aria-controls="drawer-${esc(item.id)}">
+              Ponuky (${item.matches.length}) ${ICONS.chevron}
+            </button>
+          </div>
+          <div class="drawer hidden" id="drawer-${esc(item.id)}">
+            ${drawerRows}
+            <div class="drawer-footer">
+              <button class="btn btn-danger-ghost delete-watch" data-id="${esc(item.id)}" type="button">${ICONS.trash} Odstrániť zo zoznamu</button>
+            </div>
+          </div>
+        </article>
       `;
     })
     .join("");
 
   const missingHtml = missing.length
     ? `
-      <div class="card full-span" style="opacity:0.85">
-        <h2 style="font-size:14px;color:var(--muted)">Momentálne mimo akcie (${missing.length})</h2>
-        <div class="stack">
-          ${missing
-            .map(
-              (item) => `
-              <div class="drawer-row" style="align-items:center">
-                <label class="inline-check">
-                  <input type="checkbox" class="basket-toggle" data-id="${esc(item.id)}" ${item.in_basket ? "checked" : ""}>
-                  <span>${esc(item.name_ru)}</span>
-                </label>
-                <button class="btn btn-danger-ghost delete-watch" data-id="${esc(item.id)}" type="button">Odstrániť</button>
-              </div>
-            `
-            )
-            .join("")}
-        </div>
+      <div class="card full-span missing-card">
+        <h2>Momentálne mimo akcie (${missing.length})</h2>
+        ${missing
+          .map(
+            (item) => `
+            <div class="missing-row">
+              <label class="basket-chip">
+                <input type="checkbox" class="basket-toggle" data-id="${esc(item.id)}" ${item.in_basket ? "checked" : ""}>
+                <span class="tick">${ICONS.check}</span>
+                <span>${esc(item.name_ru)}</span>
+              </label>
+              <button class="btn btn-icon delete-watch" data-id="${esc(item.id)}" type="button" title="Odstrániť" aria-label="Odstrániť ${esc(item.name_ru)}">${ICONS.trash}</button>
+            </div>
+          `
+          )
+          .join("")}
       </div>
     `
     : "";
@@ -667,26 +773,36 @@ function renderInStoreLists(d) {
   progressEl.classList.remove("hidden");
   progressEl.innerHTML = `
     <div class="progress-head">
-      <span>🛍️ V košíku <strong>${checkedCount} / ${allItems.length}</strong> · odhad spolu ~<strong>${fmtPrice(estTotal)}</strong></span>
-      <button id="btn-clear-checked" class="btn btn-secondary" type="button">Vymazať zaškrtnuté</button>
+      <div>
+        <div class="progress-count num">${checkedCount} <small>z ${allItems.length} v košíku</small></div>
+        <div class="progress-sub num">Odhad spolu ~${fmtPrice(estTotal)}</div>
+      </div>
+      ${checkedCount ? `<button id="btn-clear-checked" class="btn btn-secondary" type="button">Začať znova</button>` : ""}
     </div>
-    <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+    <div class="progress-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div class="progress-fill" style="width:${pct}%"></div></div>
   `;
 
   container.innerHTML = entries
     .map(([store, items]) => {
+      const subtotal = items.reduce((s, it) => s + Number(it.offer.effective_price_eur || 0), 0);
+      const done = items.filter((it) => !!checkedMap[it.item_id]).length;
       const rows = items
         .map((entry) => {
           const o = entry.offer;
           const isChecked = !!checkedMap[entry.item_id];
-          const loy = o.loyalty_program ? ` · 🪪 ${o.loyalty_program}` : "";
+          const loy = o.loyalty_program ? ` · ${o.loyalty_program}` : "";
           return `
             <label class="check-item ${isChecked ? "checked" : ""}">
               <input type="checkbox" class="store-check" data-id="${esc(entry.item_id)}" ${isChecked ? "checked" : ""}>
+              <span class="check-circle">${ICONS.check}</span>
               ${renderThumb(o, true)}
-              <div style="flex:1;min-width:0">
-                <div><strong>${esc(entry.name_ru)}</strong> — ${fmtPrice(o.effective_price_eur)} (${fmtUnit(o)})</div>
-                <div style="font-size:12px;color:var(--muted)">${esc(o.raw_name)}${esc(loy)}</div>
+              <div class="check-body">
+                <div class="check-name">${esc(entry.name_ru)}</div>
+                <div class="check-raw">${esc(o.raw_name)}${esc(loy)}</div>
+              </div>
+              <div class="check-price">
+                <strong>${fmtPrice(o.effective_price_eur)}</strong>
+                ${fmtUnit(o) !== "—" ? `<small>${fmtUnit(o)}</small>` : ""}
               </div>
             </label>
           `;
@@ -694,9 +810,12 @@ function renderInStoreLists(d) {
         .join("");
 
       return `
-        <div class="card">
-          <h2>${storeBadge(store)} Nákupný zoznam (${items.length})</h2>
-          <div class="stack">${rows}</div>
+        <div class="card store-list-card">
+          <div class="store-list-head">
+            <h2>${storeBadge(store)} <span class="num" style="font-size:13px;color:var(--muted)">${done}/${items.length}</span></h2>
+            <span class="num">~${fmtPrice(subtotal)}</span>
+          </div>
+          ${rows}
         </div>
       `;
     })
@@ -709,11 +828,11 @@ function renderTargets(d) {
   container.innerHTML = d.watchlist
     .map(
       (it) => `
-      <div class="target-row">
-        <span>${esc(it.name_ru)} <small style="color:var(--muted)">(€/${esc(it.preferred_unit)})</small></span>
-        <input type="number" step="0.05" min="0" class="target-input" data-id="${esc(it.id)}"
+      <label class="target-row">
+        <span>${esc(it.name_ru)} <small>€/${esc(it.preferred_unit)}</small></span>
+        <input type="number" inputmode="decimal" step="0.05" min="0" class="target-input" data-id="${esc(it.id)}"
                placeholder="—" value="${targets[it.id] ?? ""}">
-      </div>
+      </label>
     `
     )
     .join("");
@@ -723,32 +842,36 @@ function renderTopDiscounts(d) {
   const container = document.getElementById("top-discounts");
   const list = d.top_discounts || [];
   if (!list.length) {
-    container.innerHTML = `<p class="hint full-span">V tomto behu nie sú položky s uvedenou pôvodnou cenou.</p>`;
+    container.innerHTML = `<div class="card full-span empty-state">V tomto behu nie sú položky s uvedenou pôvodnou cenou.</div>`;
     return;
   }
   container.innerHTML = list
-    .map(
-      (o) => `
-      <div class="offer-card">
+    .map((o) => {
+      const pct =
+        o.discount_pct ||
+        (o.price_regular_eur ? Math.round((1 - o.effective_price_eur / o.price_regular_eur) * 100) : null);
+      return `
+      <article class="offer-card">
         <div class="card-media-row">
           ${renderThumb(o, false)}
           <div class="card-media-body">
-            <div class="offer-head">
-              <div class="offer-title-wrap">
+            <h3 class="offer-title">${esc(o.raw_name)}</h3>
+            <div class="offer-price-row">
+              <div class="offer-tags">
                 ${storeBadge(o.store)}
-                ${o.discount_pct ? `<span class="chip chip-disc">-${o.discount_pct}%</span>` : ""}
-                <span class="offer-title">${esc(o.raw_name)}</span>
+                ${pct ? `<span class="disc-badge num">−${pct} %</span>` : ""}
               </div>
               <div class="offer-price-col">
                 <div class="unit-price">${fmtPrice(o.effective_price_eur)}</div>
-                <div class="pack-price"><s>${fmtPrice(o.price_regular_eur)}</s> · ${fmtUnit(o)}</div>
+                <div class="pack-price"><s>${fmtPrice(o.price_regular_eur)}</s>${fmtUnit(o) !== "—" ? ` · ${fmtUnit(o)}` : ""}</div>
               </div>
             </div>
+            <div class="offer-meta" style="margin-top:6px">${validityHtml(o)}</div>
           </div>
         </div>
-      </div>
-    `
-    )
+      </article>
+    `;
+    })
     .join("");
 }
 
@@ -769,7 +892,7 @@ function renderSettings(d) {
     (c) => `
       <label class="toggle-pill">
         <input type="checkbox" class="cfg-card" value="${esc(c)}" ${cards.has(c) ? "checked" : ""}>
-        <span>🪪 ${esc(c)}</span>
+        <span>${esc(c)}</span>
       </label>
     `
   ).join("");
@@ -780,9 +903,12 @@ function renderSettings(d) {
     ? statuses
         .map(
           (st) => `
-        <div class="drawer-row">
-          <span>${st.status === "ok" ? "✅" : "⚠️"} <strong>${esc(STORE_LABELS[st.store] || st.store)}</strong> (${esc(st.adapter)})</span>
-          <strong>${st.offers_count} pol.</strong>
+        <div class="health-row">
+          <span style="display:flex;align-items:center">
+            <span class="status-dot ${st.status === "ok" ? "" : "warn"}"></span>
+            <span><strong>${esc(STORE_LABELS[st.store] || st.store)}</strong><small>${esc(st.adapter)}</small></span>
+          </span>
+          <strong class="num">${st.offers_count} pol.</strong>
         </div>
       `
         )
@@ -831,48 +957,52 @@ function runSearch() {
   const totalCount = items.length;
   items = items.slice(0, 100);
 
-  document.getElementById("search-meta").textContent = `Nájdených ponúk: ${totalCount} (zobrazených max. 100)`;
+  document.getElementById("search-meta").textContent =
+    totalCount > 100 ? `${totalCount} ponúk · zobrazených prvých 100` : `${totalCount} ponúk`;
   const container = document.getElementById("search-results");
   if (!items.length) {
-    container.innerHTML = `<div class="card full-span">Nič sa nenašlo. Skúste zmeniť filtre alebo hľadaný výraz (napr. maslo, syr, káva).</div>`;
+    container.innerHTML = `<div class="card full-span empty-state">Nič sa nenašlo.<br>Skúste iný výraz (maslo, syr, káva) alebo menej filtrov.</div>`;
     return;
   }
 
   container.innerHTML = items
     .map((o) => {
       const packStr = fmtPack(o);
-      const loy = o.loyalty_program ? `<span class="chip chip-loyalty">🪪 ${esc(o.loyalty_program)}</span>` : "";
-      const disc = o.discount_pct ? `<span class="chip chip-disc">-${o.discount_pct}%</span>` : "";
+      const loy = o.loyalty_program
+        ? `<span class="meta-item" style="color:var(--loyalty)">${ICONS.card}${esc(o.loyalty_program)}</span>`
+        : "";
+      const disc = o.discount_pct ? `<span class="chip chip-disc num">−${o.discount_pct} %</span>` : "";
       const unitBase = o.unit_price_base || "kg";
       const quickKeyword = o.normalized_name.split(",")[0].split(" ").slice(0, 3).join(" ");
       return `
-        <div class="offer-card">
+        <article class="offer-card">
           <div class="card-media-row">
             ${renderThumb(o, false)}
             <div class="card-media-body">
-              <div class="offer-head">
-                <div class="offer-title-wrap">
+              <h3 class="offer-title">${esc(o.raw_name)}</h3>
+              <div class="offer-price-row">
+                <div class="offer-tags">
                   ${storeBadge(o.store)}
                   ${disc}
-                  <span class="offer-title">${esc(o.raw_name)}</span>
                 </div>
                 <div class="offer-price-col">
-                  <div class="unit-price">${fmtUnit(o) !== "—" ? fmtUnit(o) : fmtPrice(o.effective_price_eur)}</div>
+                  <div class="unit-price">${bestPriceText(o)}</div>
                   <div class="pack-price">${fmtPrice(o.effective_price_eur)}${packStr ? ` · ${esc(packStr)}` : ""}</div>
                 </div>
               </div>
-              <div class="offer-meta" style="margin-top:6px">
-                ${loy}
-                ${o.valid_to ? `<span class="chip">📅 do ${esc(o.valid_to)}</span>` : ""}
-                <span class="chip">${esc(o.source_name)}</span>
-                <button class="btn btn-add-quick" type="button"
-                        data-name="${esc(o.raw_name.split(',')[0].slice(0, 50))}"
-                        data-kw="${esc(quickKeyword)}"
-                        data-unit="${esc(unitBase)}">+ Do košíka</button>
-              </div>
             </div>
           </div>
-        </div>
+          <div class="offer-actions">
+            <div class="offer-meta" style="margin:0">
+              ${validityHtml(o)}
+              ${loy}
+            </div>
+            <button class="btn btn-add-quick" type="button"
+                    data-name="${esc(o.raw_name.split(',')[0].slice(0, 50))}"
+                    data-kw="${esc(quickKeyword)}"
+                    data-unit="${esc(unitBase)}">${ICONS.plus} Do košíka</button>
+          </div>
+        </article>
       `;
     })
     .join("");
@@ -994,6 +1124,7 @@ function bindEvents() {
       btn.classList.add("active");
       const tab = btn.dataset.tab;
       document.getElementById(`tab-${tab}`).classList.add("active");
+      window.scrollTo(0, 0);
       if (tab === "search") runSearch();
     });
   });
@@ -1010,7 +1141,11 @@ function bindEvents() {
   document.getElementById("watchlist-cards").addEventListener("click", async (e) => {
     const toggleBtn = e.target.closest(".toggle-drawer");
     if (toggleBtn) {
-      document.getElementById(`drawer-${toggleBtn.dataset.id}`)?.classList.toggle("hidden");
+      const drawer = document.getElementById(`drawer-${toggleBtn.dataset.id}`);
+      if (drawer) {
+        const isHidden = drawer.classList.toggle("hidden");
+        toggleBtn.setAttribute("aria-expanded", String(!isHidden));
+      }
       return;
     }
     const delBtn = e.target.closest(".delete-watch");
@@ -1083,7 +1218,7 @@ function bindEvents() {
       query_slugs: [],
     });
     addBtn.classList.add("added");
-    addBtn.textContent = "✓ Pridané";
+    addBtn.innerHTML = `${ICONS.check} Pridané`;
   });
 
   document.getElementById("targets-list").addEventListener("change", async (e) => {
@@ -1149,7 +1284,11 @@ function bindEvents() {
       lightboxImg.src = "";
     }
   });
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) modal.classList.add("hidden");
+  });
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !modal.classList.contains("hidden")) modal.classList.add("hidden");
     if (e.key === "Escape" && !lightbox.classList.contains("hidden")) {
       lightbox.classList.add("hidden");
       lightboxImg.src = "";
