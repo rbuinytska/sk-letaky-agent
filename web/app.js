@@ -9,6 +9,7 @@ const STORE_LABELS = {
 const CAT_EMOJI = {
   meat: "🥩",
   dairy: "🥛",
+  eggs: "🥚",
   produce: "🍎",
   bakery_grocery: "🍞",
   drinks: "☕",
@@ -117,14 +118,47 @@ function fmtPrice(val) {
 
 function fmtUnit(offer) {
   if (!offer || offer.unit_price_eur == null || !offer.unit_price_base) return "—";
-  return `${fmtPrice(offer.unit_price_eur)}/${offer.unit_price_base}`;
+  const v = Number(offer.unit_price_eur);
+  // Sub-cent unit prices (0,99 € / 120 ks) would otherwise all read "0,01 €".
+  const num = v > 0 && v < 0.1 ? v.toFixed(3) : v.toFixed(2);
+  return `${num.replace(".", ",")} €/${offer.unit_price_base}`;
 }
+
+// Parser units are stored without diacritics; show them the way the leaflet writes them.
+const PACK_UNIT_LABELS = {
+  kotucikov: "kotúčikov",
+  kotucik: "kotúčik",
+  platkov: "plátkov",
+  davok: "dávok",
+  davky: "dávky",
+  prani: "praní",
+  roli: "rolí",
+  pd: "PD",
+  tbl: "tbl.",
+  tab: "tbl.",
+  bal: "bal.",
+};
 
 function fmtPack(offer) {
   if (!offer || !offer.pack_value || !offer.pack_unit) return "";
-  return offer.pack_count > 1
-    ? `${offer.pack_count}×${offer.pack_value} ${offer.pack_unit}`
-    : `${offer.pack_value} ${offer.pack_unit}`;
+  const unit = PACK_UNIT_LABELS[offer.pack_unit] || offer.pack_unit;
+  const val = String(offer.pack_value).replace(".", ",");
+  return offer.pack_count > 1 ? `${offer.pack_count}×${val} ${unit}` : `${val} ${unit}`;
+}
+
+// Kimbino pictures are thumbnails of a whole leaflet page: use them only when no product photo exists.
+function isLeafletThumb(url) {
+  return !!url && url.includes("kimbicdn.com");
+}
+
+function pickImage(offers, store) {
+  const photo = (o) => o.image_url && !isLeafletThumb(o.image_url);
+  return (
+    offers.find((o) => photo(o) && o.store === store)?.image_url ||
+    offers.find(photo)?.image_url ||
+    offers.find((o) => o.image_url && o.store === store)?.image_url ||
+    null
+  );
 }
 
 const ICONS = {
@@ -374,10 +408,8 @@ function buildDashboardView() {
       null;
 
     let bestOffer = best ? { ...best.offer, sort_price: best.sort_price, is_preferred_unit: best.is_preferred_unit } : null;
-    if (bestOffer && !bestOffer.image_url) {
-      const sameImg = matched.find((m) => m.offer.image_url && m.offer.store === bestOffer.store)?.offer.image_url;
-      const anyImg = matched.find((m) => m.offer.image_url)?.offer.image_url;
-      bestOffer.image_url = sameImg || anyImg || null;
+    if (bestOffer && (!bestOffer.image_url || isLeafletThumb(bestOffer.image_url))) {
+      bestOffer.image_url = pickImage([bestOffer, ...matched.map((m) => m.offer)], bestOffer.store);
     }
 
     const targetVal = targets[item.id];
@@ -471,11 +503,8 @@ function buildDashboardView() {
     if (!chosen) continue;
     const st = chosen.offer.store;
     const offerCopy = { ...chosen.offer };
-    if (!offerCopy.image_url) {
-      offerCopy.image_url =
-        comp._rawMatches.find((m) => m.offer.image_url && m.offer.store === st)?.offer.image_url ||
-        comp._rawMatches.find((m) => m.offer.image_url)?.offer.image_url ||
-        null;
+    if (!offerCopy.image_url || isLeafletThumb(offerCopy.image_url)) {
+      offerCopy.image_url = pickImage([offerCopy, ...comp._rawMatches.map((m) => m.offer)], st);
     }
     optimalGrouped[st] = optimalGrouped[st] || [];
     optimalGrouped[st].push({
@@ -1034,13 +1063,25 @@ function runSearch() {
     return true;
   });
 
+  // €/kg, €/l and €/ks can't be compared with each other: rank within one unit, putting the
+  // unit most results use first, and items without a unit price last (by pack price).
+  const unitCount = {};
+  for (const o of items) {
+    if (o.unit_price_eur != null && o.unit_price_base) unitCount[o.unit_price_base] = (unitCount[o.unit_price_base] || 0) + 1;
+  }
+  const unitRank = (o) =>
+    o.unit_price_eur != null && o.unit_price_base ? -(unitCount[o.unit_price_base] || 0) : Number.POSITIVE_INFINITY;
+
   items.sort((a, b2) => {
     if (sort === "price") return a.effective_price_eur - b2.effective_price_eur;
     if (sort === "discount") return (b2.discount_pct || 0) - (a.discount_pct || 0);
-    const ua = a.unit_price_eur != null ? 0 : 1;
-    const ub = b2.unit_price_eur != null ? 0 : 1;
-    if (ua !== ub) return ua - ub;
-    return (a.unit_price_eur ?? a.effective_price_eur) - (b2.unit_price_eur ?? b2.effective_price_eur);
+    const ra = unitRank(a);
+    const rb = unitRank(b2);
+    if (ra !== rb) return ra < rb ? -1 : 1;
+    if (ra === Number.POSITIVE_INFINITY) return a.effective_price_eur - b2.effective_price_eur;
+    // Two units used equally often: keep them in separate blocks.
+    if (a.unit_price_base !== b2.unit_price_base) return a.unit_price_base.localeCompare(b2.unit_price_base);
+    return a.unit_price_eur - b2.unit_price_eur;
   });
 
   const totalCount = items.length;

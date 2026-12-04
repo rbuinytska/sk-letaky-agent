@@ -1,10 +1,13 @@
 """Unit tests for Slovak price, pack-size, loyalty, and unit-price normalization."""
 
 from src.normalizer import (
+    KG_PACK,
     classify_category,
     compute_effective_and_unit_price,
     detect_loyalty_program,
     expand_ru_to_sk_query,
+    is_counter_100g_per_kg,
+    is_deli_per_kg,
     parse_pack_size,
     parse_price_eur,
     parse_printed_unit_price,
@@ -137,3 +140,78 @@ def test_kraj_3_decimal_unit_prices_loyalty_and_dates() -> None:
     assert classify_category("rajciaky cherry 500 g") == "produce"
 
 
+
+
+def test_deli_counter_price_is_per_kg() -> None:
+    # Zlacnene lists counter items as "6,60 €  …  100 g/ cca 3kg": the price is per kg.
+    assert is_deli_per_kg("Eidam, 30 %  100 g/ cca 3kg")
+    assert is_deli_per_kg("Juhočeská niva, pultový predaj, 100 g/")
+    assert is_deli_per_kg("Cisárske párky, pultový predaj, 100 g/ cca 800 g")
+    assert not is_deli_per_kg("Eidam blok 500 g")
+    assert not is_deli_per_kg("Šunka 100 g")
+    assert not is_deli_per_kg("1 kg = 6,60 €/100 g")
+
+    eff, unit, base, _ = compute_effective_and_unit_price(
+        price_regular=None,
+        price_promo=6.60,
+        price_loyalty=None,
+        loyalty_program=None,
+        pack_info=KG_PACK,
+        printed_unit_price=None,
+        printed_unit_base=None,
+    )
+    assert (eff, unit, base) == (6.60, 6.60, "kg")
+
+
+def test_cheap_piece_unit_price_keeps_precision() -> None:
+    pack = parse_pack_size("Bevola Kozmetické vreckovky, 3-vrstvové, 120 kusov")
+    _, unit, base, _ = compute_effective_and_unit_price(
+        price_regular=None,
+        price_promo=0.99,
+        price_loyalty=None,
+        loyalty_program=None,
+        pack_info=pack,
+        printed_unit_price=None,
+        printed_unit_base=None,
+    )
+    assert base == "ks"
+    assert unit == 0.0083
+
+
+def test_more_pack_units() -> None:
+    wc = parse_pack_size("Bref WC záves 3ksx50g")
+    assert wc is not None and wc.pack_count == 3 and wc.base_quantity == 0.15
+    rolls = parse_pack_size("Toaletný papier 10 rolí")
+    assert rolls is not None and rolls.base_unit == "ks" and rolls.base_quantity == 10
+    caps = parse_pack_size("Persil kapsuly 40 PD")
+    assert caps is not None and caps.base_quantity == 40
+
+
+def test_category_eggs_and_word_boundaries() -> None:
+    assert classify_category("cerstve vajcia „m“, 30 kusov podstielkovy chov") == "eggs"
+    assert classify_category("balticovo vajecna melanz, 1 kg") == "eggs"
+    # Not eggs
+    assert classify_category("vajecny sen original, 0,5 l") == "drinks"
+    assert classify_category("erce rezance siroke, 8-vajecne 250 g") == "bakery_grocery"
+    assert classify_category("kinder surprise 20 g") == "sweets"
+    # Flavour words must not beat the product itself
+    assert classify_category("budis napoj z mineralnej vody, citron 1,5 l") == "drinks"
+    assert classify_category("hell energy energeticky napoj, jablko 0,25 l") == "drinks"
+    # A keyword inside another word must not fire ("caj" in "cajoveho")
+    assert classify_category("mix cajoveho peciva 330 g") == "bakery_grocery"
+    assert classify_category("dove telove mlieko 400 ml") == "household"
+    assert classify_category("tony's chocolonely mliecna cokolada 180 g") == "sweets"
+    assert classify_category("gambrinus svetly leziak 0,5 l") == "drinks"
+    assert classify_category("franz josef losos v horcicovej omacke") == "meat"
+
+
+def test_kaufland_counter_100g_rows_are_per_kg() -> None:
+    def check(name: str, category: str) -> bool:
+        return is_counter_100g_per_kg(name, parse_pack_size(name), category)
+
+    assert check("Fjord Zubáč filety, s kožou 100 g", "meat")
+    assert check("Hriňovec, údený 45 %, pultový predaj, 100 g", "dairy")
+    # A packaged 100 g product outside fresh meat/dairy keeps its pack price
+    assert not check("Nescafé Gold 100 g", "drinks")
+    assert not check("Karička črievko XXL 4 x 100 g", "dairy")
+    assert not check("Šunka 200 g", "meat")

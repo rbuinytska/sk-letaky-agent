@@ -99,6 +99,12 @@ class KimbinoAdapter:
 
                 # Upper portion of card: strings in card excluding lower-half
                 lh.extract()
+                # Kimbino shows a thumbnail of the leaflet page, not a product shot. Keep it
+                # as a last-resort picture; enrich_missing_images prefers a real product photo.
+                leaflet_img = card.select_one("figure img[src]")
+                leaflet_url = (leaflet_img.get("src") or "").strip() if leaflet_img else ""
+                if not leaflet_url.startswith("https://"):
+                    leaflet_url = ""
                 upper_texts = list(card.stripped_strings)
                 full_upper = " ".join(upper_texts)
                 valid_from, valid_to = parse_sk_date_range(full_upper)
@@ -157,7 +163,7 @@ class KimbinoAdapter:
                         valid_to=valid_to,
                         fetched_at=fetched_at,
                         category=classify_category(norm_name),
-                        image_url=None,
+                        image_url=leaflet_url or None,
                     )
                 )
 

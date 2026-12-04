@@ -807,6 +807,7 @@ button { -webkit-tap-highlight-color: transparent; }
 
 .thumb-fallback.cat-meat { background: #fdf1ef; border-color: #f8d7d0; }
 .thumb-fallback.cat-dairy { background: #eef6fc; border-color: #d2e6f7; }
+.thumb-fallback.cat-eggs { background: #fdf7e8; border-color: #f3e3b8; }
 .thumb-fallback.cat-produce { background: #edf8f0; border-color: #ccebd5; }
 .thumb-fallback.cat-bakery_grocery { background: #fbf6eb; border-color: #efe1c0; }
 .thumb-fallback.cat-drinks { background: #f2f4fb; border-color: #d9e0f5; }
@@ -816,6 +817,7 @@ button { -webkit-tap-highlight-color: transparent; }
 
 [data-theme="dark"] .thumb-fallback.cat-meat { background: rgba(220, 95, 75, 0.14); border-color: rgba(220, 95, 75, 0.24); }
 [data-theme="dark"] .thumb-fallback.cat-dairy { background: rgba(96, 165, 250, 0.14); border-color: rgba(96, 165, 250, 0.24); }
+[data-theme="dark"] .thumb-fallback.cat-eggs { background: rgba(250, 204, 21, 0.12); border-color: rgba(250, 204, 21, 0.22); }
 [data-theme="dark"] .thumb-fallback.cat-produce { background: rgba(74, 222, 128, 0.13); border-color: rgba(74, 222, 128, 0.24); }
 [data-theme="dark"] .thumb-fallback.cat-bakery_grocery { background: rgba(251, 191, 36, 0.13); border-color: rgba(251, 191, 36, 0.24); }
 [data-theme="dark"] .thumb-fallback.cat-drinks { background: rgba(129, 140, 248, 0.15); border-color: rgba(129, 140, 248, 0.25); }

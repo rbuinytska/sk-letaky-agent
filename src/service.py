@@ -26,13 +26,22 @@ def load_stores_config(path: str | Path = "config/stores.yaml") -> dict:
     return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
 
 
+def is_leaflet_thumb(url: str | None) -> bool:
+    """Kimbino card pictures are thumbnails of a whole leaflet page, not product photos."""
+    return bool(url) and "kimbicdn.com" in url
+
+
+def _has_product_photo(o: Offer) -> bool:
+    return bool(o.image_url) and not is_leaflet_thumb(o.image_url)
+
+
 def dedupe_offers(offers: list[Offer]) -> list[Offer]:
     """Deduplicate offers across adapters, keeping the offer with richer metadata."""
     best_by_key: dict[tuple, Offer] = {}
 
     def _richness(o: Offer) -> tuple[int, int, int, int, int]:
         return (
-            1 if o.image_url else 0,
+            2 if _has_product_photo(o) else (1 if o.image_url else 0),
             1 if o.unit_price_eur is not None else 0,
             1 if o.loyalty_program is not None else 0,
             1 if o.valid_to is not None else 0,
@@ -53,35 +62,48 @@ def dedupe_offers(offers: list[Offer]) -> list[Offer]:
     return list(best_by_key.values())
 
 
-_UNIT_STOPWORDS = {"cena", "druhy", "rozne", "balenie", "akcia", "supercena", "plus", "lidl", "tesco", "billa", "kaufland", "kraj"}
+# Words that say nothing about which product it is; sharing only these must not link two offers.
+_UNIT_STOPWORDS = {
+    "cena", "druhy", "druhov", "druh", "rozne", "viac", "balenie", "balene", "baleny", "akcia",
+    "supercena", "plus", "lidl", "tesco", "billa", "kaufland", "kraj", "volny", "volne", "volna",
+    "predaj", "pultovy", "chladene", "chladeny", "chladena", "cerstve", "cerstvy", "cerstva",
+    "kosti", "kusov", "vrstvovy", "vrstvove", "original", "classic", "klasik", "premium",
+    "velkost", "mrazene", "mrazeny", "udeny", "udene", "kvalita",
+}
+
+
+def _ordered_tokens(norm_name: str) -> list[str]:
+    return [tok for tok in re.findall(r"[a-z]{4,}", norm_name) if tok not in _UNIT_STOPWORDS]
 
 
 def _meaningful_tokens(norm_name: str) -> set[str]:
-    return {
-        tok
-        for tok in re.findall(r"[a-z]{4,}", norm_name)
-        if tok not in _UNIT_STOPWORDS
-    }
+    return set(_ordered_tokens(norm_name))
 
 
 def enrich_missing_images(offers: list[Offer]) -> list[Offer]:
-    """Fill missing image_url from matching single-product offers in the same store."""
-    with_img = [o for o in offers if o.image_url]
-    if not with_img:
+    """Give offers without a product photo one borrowed from the same product in the same store.
+
+    An offer whose only picture is a Kimbino leaflet thumbnail keeps it when nothing better matches.
+    """
+    donors = [o for o in offers if _has_product_photo(o)]
+    if not donors:
         return offers
 
     by_store: dict[str, list[tuple[Offer, set[str]]]] = {}
-    for o in with_img:
+    for o in donors:
         by_store.setdefault(o.store, []).append((o, _meaningful_tokens(o.normalized_name)))
 
     enriched: list[Offer] = []
     for o in offers:
-        if o.image_url:
+        if _has_product_photo(o):
             enriched.append(o)
             continue
 
         candidates = by_store.get(o.store, [])
-        o_tokens = _meaningful_tokens(o.normalized_name)
+        ordered = _ordered_tokens(o.normalized_name)
+        o_tokens = set(ordered)
+        # The first meaningful word is usually the brand or the product itself ("ariel", "banany").
+        head = ordered[0] if ordered else None
         best_url: str | None = None
         best_score = 0.0
 
@@ -92,11 +114,14 @@ def enrich_missing_images(offers: list[Offer]) -> list[Offer]:
                 shared = len(o_tokens & c_tokens)
                 if shared == 0:
                     continue
+                head_match = head in c_tokens
                 price_close = abs(o.effective_price_eur - cand.effective_price_eur) <= 0.05
                 jaccard = shared / len(o_tokens | c_tokens)
-                if price_close and shared >= 1:
+                if price_close and head_match:
                     score = 2.0 + jaccard
-                elif shared >= 2 or jaccard >= 0.4:
+                elif head_match and (shared >= 2 or jaccard >= 0.4):
+                    score = 1.0 + jaccard
+                elif shared >= 3 and jaccard >= 0.5:
                     score = jaccard
                 else:
                     continue

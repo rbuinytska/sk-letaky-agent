@@ -9,10 +9,12 @@ from urllib.parse import urljoin
 from src.adapters.base import CachedHttpClient, make_soup
 from src.models import Offer
 from src.normalizer import (
+    KG_PACK,
     STORE_DEFAULT_LOYALTY,
     classify_category,
     compute_effective_and_unit_price,
     detect_loyalty_program,
+    is_counter_100g_per_kg,
     parse_pack_size,
     parse_price_eur,
     parse_printed_unit_price,
@@ -115,7 +117,7 @@ class ZlacneneAdapter:
                     for img in row.find_all("img"):
                         src = (img.get("src") or img.get("data-src") or "").strip()
                         low_src = src.lower()
-                        if "/foto/vyrobky/" in low_src and not image_url:
+                        if ("/foto/vyrobky/" in low_src or "/foto/produkty/" in low_src) and not image_url:
                             image_url = urljoin("https://www.zlacnene.sk", src)
                         if "card" in low_src and "retezce" in low_src:
                             has_card_icon = True
@@ -127,7 +129,14 @@ class ZlacneneAdapter:
                     price_loyalty = price_val if is_loyalty else None
                     price_promo = None if is_loyalty else price_val
 
+                    norm_name = strip_diacritics(raw_name)
+                    category = classify_category(norm_name)
                     pack_info = parse_pack_size(raw_name)
+                    # Kaufland counter items ("100 g/ cca 3kg", "Zubáč filety, 100 g") list the
+                    # price per kg; the 100 g is only the selling increment. Confirmed against
+                    # KompasZliav, which shows the same items per 100 g.
+                    if store_id == "kaufland" and is_counter_100g_per_kg(raw_name, pack_info, category):
+                        pack_info = KG_PACK
                     printed_unit_price, printed_unit_base = parse_printed_unit_price(raw_name)
 
                     eff_price, unit_price, unit_base, mismatch = compute_effective_and_unit_price(
@@ -143,7 +152,6 @@ class ZlacneneAdapter:
                     if eff_price is None:
                         continue
 
-                    norm_name = strip_diacritics(raw_name)
                     offers.append(
                         Offer(
                             store=store_id,
@@ -167,7 +175,7 @@ class ZlacneneAdapter:
                             valid_from=None,
                             valid_to=None,
                             fetched_at=fetched_at,
-                            category=classify_category(norm_name),
+                            category=category,
                             promo_note=promo_note,
                             image_url=image_url,
                         )

@@ -344,3 +344,39 @@ def test_kraj_store_and_karta_kraj_filtering(tmp_path: Path) -> None:
     res_no_card = client.get("/api/offers", params={"store": "kraj"}).json()
     assert res_no_card["items"][0]["effective_price_eur"] == 0.89
 
+
+
+def test_enrich_images_prefers_product_photo_and_needs_same_product() -> None:
+    from src.service import dedupe_offers, enrich_missing_images
+
+    def offer(name: str, price: float, img: str | None, store: str = "lidl", source: str = "kimbino") -> Offer:
+        return Offer(
+            store=store,
+            source_name=source,
+            source_url="https://example.com",
+            raw_name=name,
+            normalized_name=name.lower(),
+            effective_price_eur=price,
+            fetched_at="2026-12-04T10:00:00",
+            image_url=img,
+        )
+
+    leaflet = "https://eu.kimbicdn.com/thumbor/x/sk/data/1/135368/15.jpg"
+    eggs_kimbino = offer("cerstve vajcia m, 30 kusov", 4.99, leaflet)
+    eggs_photo = offer("cerstve vajcia m", 4.99, "https://kompaszliav.sk/eggs.jpg", source="kompaszliav")
+    ariel = offer("ariel gel na pranie viac druhov", 9.99, None)
+    persil = offer("persil gel na pranie viac druhov", 9.99, "https://kompaszliav.sk/persil.jpg", source="kompaszliav")
+    lonely = offer("vajcia lidl 10 ks", 2.49, leaflet, store="billa")
+
+    out = enrich_missing_images([eggs_kimbino, eggs_photo, ariel, persil, lonely])
+    # A real product photo replaces the leaflet-page thumbnail
+    assert out[0].image_url == "https://kompaszliav.sk/eggs.jpg"
+    # Same price and shared generic words are not enough: Ariel must not get Persil's photo
+    assert out[2].image_url is None
+    # Nothing better to borrow: the leaflet thumbnail stays
+    assert out[4].image_url == leaflet
+
+    # Dedupe prefers the product photo over a leaflet thumbnail for the same offer
+    a = offer("maslo 250 g", 2.29, leaflet)
+    b = offer("maslo 250 g", 2.29, "https://kompaszliav.sk/maslo.jpg", source="kompaszliav")
+    assert dedupe_offers([a, b])[0].image_url == "https://kompaszliav.sk/maslo.jpg"
