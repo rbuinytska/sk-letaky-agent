@@ -121,8 +121,8 @@ def create_app(
     def _get_defaults() -> tuple[list[str], list[str]]:
         cfg = load_stores_config(stores_file)
         return (
-            list(cfg.get("enabled_stores", ["lidl", "kaufland", "tesco", "billa"])),
-            list(cfg.get("owned_loyalty_cards", ["Lidl Plus", "Kaufland Card", "Clubcard", "Billa Bonus"])),
+            list(cfg.get("enabled_stores", ["lidl", "kaufland", "tesco", "billa", "kraj"])),
+            list(cfg.get("owned_loyalty_cards", ["Lidl Plus", "Kaufland Card", "Clubcard", "Billa Bonus", "Karta KRAJ"])),
         )
 
     @app.get("/api/health")

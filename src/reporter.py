@@ -15,6 +15,7 @@ STORE_DISPLAY = {
     "kaufland": "Kaufland",
     "tesco": "Tesco",
     "billa": "Billa",
+    "kraj": "Kraj",
 }
 
 
@@ -175,7 +176,7 @@ def _build_markdown(
     lines.append(f"- Расхождений расчётной и напечатанной цены за ед. (>15%): **{mismatches}**")
     lines.append(
         "- *Примечание о картах лояльности:* агрегаторы показывают основную акционную цену "
-        "и маркируют карты (`Lidl Plus`, `Clubcard`, `Kaufland Card`, `Billa Bonus`), "
+        "и маркируют карты (`Lidl Plus`, `Clubcard`, `Kaufland Card`, `Billa Bonus`, `Karta KRAJ`), "
         "если метка присутствует в тексте карточки; скидки, нарисованные только на картинке, "
         "могут отображаться без бейджа карты."
     )
@@ -255,6 +256,7 @@ def _build_html(
   .store-kaufland {{ background: #e10915; }}
   .store-tesco {{ background: #00539f; }}
   .store-billa {{ background: #d97706; }}
+  .store-kraj {{ background: #15803d; }}
 </style>
 </head>
 <body>

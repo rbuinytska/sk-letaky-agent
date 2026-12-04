@@ -31,11 +31,14 @@ _STORE_ALIASES: dict[str, str] = {
     "kaufland": "kaufland",
     "tesco": "tesco",
     "billa": "billa",
+    "kraj": "kraj",
+    "potraviny kraj": "kraj",
+    "kraj potravin": "kraj",
 }
 
 
 def canonical_store_id(raw_store: str | None) -> str | None:
-    """Map raw store name to canonical StoreId ('lidl', 'kaufland', 'tesco', 'billa') or None."""
+    """Map raw store name to canonical StoreId ('lidl', 'kaufland', 'tesco', 'billa', 'kraj') or None."""
     if not raw_store:
         return None
     cleaned = raw_store.strip().lower()
@@ -81,13 +84,13 @@ class CachedHttpClient:
     def __exit__(self, *args: object) -> None:
         self.close()
 
-    def _cache_path(self, url: str) -> Path:
+    def _cache_path(self, url: str, ext: str = ".html") -> Path:
         digest = hashlib.sha1(url.encode("utf-8")).hexdigest()[:16]
-        return self.cache_dir / f"{digest}.html"
+        return self.cache_dir / f"{digest}{ext}"
 
     def get_text(self, url: str, retries: int = 2) -> str | None:
         """Fetch URL text with disk cache and transient retry. Returns None on 404/403."""
-        cpath = self._cache_path(url)
+        cpath = self._cache_path(url, ".html")
         if self.use_cache and cpath.exists():
             mtime = datetime.fromtimestamp(cpath.stat().st_mtime)
             if datetime.now() - mtime < self.ttl:
@@ -103,6 +106,32 @@ class CachedHttpClient:
                 if resp.status_code == 200:
                     cpath.write_text(resp.text, encoding="utf-8", errors="replace")
                     return resp.text
+                if resp.status_code in (403, 404, 410):
+                    return None
+            except httpx.HTTPError:
+                if attempt >= retries:
+                    raise
+                time.sleep(0.5 * (attempt + 1))
+        return None
+
+    def get_bytes(self, url: str, ext: str = ".bin", retries: int = 2) -> bytes | None:
+        """Fetch binary content (e.g. flyer PDF) with disk cache and transient retry."""
+        cpath = self._cache_path(url, ext)
+        if self.use_cache and cpath.exists():
+            mtime = datetime.fromtimestamp(cpath.stat().st_mtime)
+            if datetime.now() - mtime < self.ttl:
+                return cpath.read_bytes()
+
+        for attempt in range(retries + 1):
+            elapsed = time.monotonic() - self._last_req_ts
+            if elapsed < self.min_delay_sec:
+                time.sleep(self.min_delay_sec - elapsed)
+            try:
+                resp = self._client.get(url, timeout=60.0)
+                self._last_req_ts = time.monotonic()
+                if resp.status_code == 200:
+                    cpath.write_bytes(resp.content)
+                    return resp.content
                 if resp.status_code in (403, 404, 410):
                     return None
             except httpx.HTTPError:

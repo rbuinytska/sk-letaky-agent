@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
-StoreId = Literal["lidl", "kaufland", "tesco", "billa"]
+StoreId = Literal["lidl", "kaufland", "tesco", "billa", "kraj"]
 
 
 class Offer(BaseModel):

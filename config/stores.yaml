@@ -4,6 +4,7 @@ enabled_stores:
   - kaufland
   - tesco
   - billa
+  - kraj
 
 # Ваши карты лояльности (учитываются при расчёте эффективной цены)
 owned_loyalty_cards:
@@ -11,6 +12,7 @@ owned_loyalty_cards:
   - "Kaufland Card"
   - "Clubcard"
   - "Billa Bonus"
+  - "Karta KRAJ"
 
 # Максимум страниц на магазин для Zlacnene (по 20 товаров на страницу)
 zlacnene_max_pages: 5

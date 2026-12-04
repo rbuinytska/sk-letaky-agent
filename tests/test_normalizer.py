@@ -125,3 +125,15 @@ def test_classify_category_and_ru_sk_expansion() -> None:
     assert "kurac" in expand_ru_to_sk_query("куриная")
     assert expand_ru_to_sk_query("eidam") == ["eidam"]
 
+
+def test_kraj_3_decimal_unit_prices_loyalty_and_dates() -> None:
+    assert parse_price_eur("13,980 €", precision=3) == 13.98
+    assert parse_price_eur("0,875 €", precision=3) == 0.875
+    assert parse_printed_unit_price("1 kg = 13,980 €") == (13.98, "kg")
+    assert parse_printed_unit_price("1 l = 0,875 €") == (0.875, "l")
+    assert parse_printed_unit_price("1 kg = 4,980 € s kartou KRAJ") == (4.98, "kg")
+    assert detect_loyalty_program("1 kg = 4,980 € s kartou KRAJ", "kraj") == "Karta KRAJ"
+    assert parse_sk_date_range("Ponuka platí od 3. 12. do 9. 12. 2026") == ("2026-12-03", "2026-12-09")
+    assert classify_category("rajciaky cherry 500 g") == "produce"
+
+

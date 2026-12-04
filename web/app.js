@@ -3,6 +3,7 @@ const STORE_LABELS = {
   kaufland: "Kaufland",
   tesco: "Tesco",
   billa: "Billa",
+  kraj: "Kraj",
 };
 
 const CAT_EMOJI = {
@@ -16,8 +17,8 @@ const CAT_EMOJI = {
   other: "🛒",
 };
 
-const ALL_STORES = ["lidl", "kaufland", "tesco", "billa"];
-const ALL_CARDS = ["Lidl Plus", "Kaufland Card", "Clubcard", "Billa Bonus"];
+const ALL_STORES = ["lidl", "kaufland", "tesco", "billa", "kraj"];
+const ALL_CARDS = ["Lidl Plus", "Kaufland Card", "Clubcard", "Billa Bonus", "Karta KRAJ"];
 
 const RU_TO_SK = {
   "масло": ["maslo", "olej"],
@@ -496,6 +497,15 @@ async function detectBackendAndLoad() {
   await loadBundle(false);
 }
 
+function mergeNewDefaults(savedList, knownKey, priorBaseline, allDefaults) {
+  if (!Array.isArray(savedList)) return { list: savedList, changed: false };
+  const known = readStorage(knownKey, priorBaseline);
+  const newlyAdded = allDefaults.filter((x) => !known.includes(x) && !savedList.includes(x));
+  writeStorage(knownKey, allDefaults);
+  if (!newlyAdded.length) return { list: savedList, changed: false };
+  return { list: [...savedList, ...newlyAdded], changed: true };
+}
+
 async function loadBundle(bustCache = false) {
   const url = bustCache ? `./data/latest.json?t=${Date.now()}` : "./data/latest.json";
   const res = await fetch(url);
@@ -524,6 +534,39 @@ async function loadBundle(bustCache = false) {
           };
         }
       }
+    } catch {}
+  }
+
+  const priorStores = ["lidl", "kaufland", "tesco", "billa"];
+  const priorCards = ["Lidl Plus", "Kaufland Card", "Clubcard", "Billa Bonus"];
+  const patch = {};
+  if (Array.isArray(state.settings.enabled_stores)) {
+    const m = mergeNewDefaults(state.settings.enabled_stores, "sk_letaky_known_stores", priorStores, ALL_STORES);
+    if (m.changed) {
+      state.settings.enabled_stores = m.list;
+      writeStorage("sk_letaky_stores", m.list);
+      patch.enabled_stores = m.list;
+    }
+  } else {
+    writeStorage("sk_letaky_known_stores", ALL_STORES);
+  }
+  if (Array.isArray(state.settings.owned_loyalty_cards)) {
+    const m = mergeNewDefaults(state.settings.owned_loyalty_cards, "sk_letaky_known_cards", priorCards, ALL_CARDS);
+    if (m.changed) {
+      state.settings.owned_loyalty_cards = m.list;
+      writeStorage("sk_letaky_cards", m.list);
+      patch.owned_loyalty_cards = m.list;
+    }
+  } else {
+    writeStorage("sk_letaky_known_cards", ALL_CARDS);
+  }
+  if (state.hasApi && Object.keys(patch).length > 0) {
+    try {
+      await fetch("./api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
     } catch {}
   }
 
@@ -1085,7 +1128,7 @@ async function triggerRefresh() {
     return;
   }
 
-  banner.textContent = "⏳ Sťahujem letáky (Lidl, Kaufland, Tesco, Billa)...";
+  banner.textContent = "⏳ Sťahujem letáky (Lidl, Kaufland, Tesco, Billa, Kraj)...";
   try {
     await fetch("./api/refresh", { method: "POST" });
     const poll = setInterval(async () => {

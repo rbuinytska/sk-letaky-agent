@@ -9,7 +9,7 @@ import re
 
 import yaml
 
-from src.adapters import KimbinoAdapter, KompasZliavAdapter, ZlacneneAdapter
+from src.adapters import KimbinoAdapter, KompasZliavAdapter, KrajAdapter, ZlacneneAdapter
 from src.adapters.base import CachedHttpClient
 from src.db import OfferDatabase
 from src.matcher import compare_watchlist, load_watchlist
@@ -53,7 +53,7 @@ def dedupe_offers(offers: list[Offer]) -> list[Offer]:
     return list(best_by_key.values())
 
 
-_UNIT_STOPWORDS = {"cena", "druhy", "rozne", "balenie", "akcia", "supercena", "plus", "lidl", "tesco", "billa", "kaufland"}
+_UNIT_STOPWORDS = {"cena", "druhy", "rozne", "balenie", "akcia", "supercena", "plus", "lidl", "tesco", "billa", "kaufland", "kraj"}
 
 
 def _meaningful_tokens(norm_name: str) -> set[str]:
@@ -121,7 +121,7 @@ def run_scrape_pipeline(
 ) -> tuple[RunSummary, list[Offer], Path | None, Path | None]:
     """Run all source adapters, deduplicate, persist to SQLite, and optionally generate reports."""
     stores_cfg = load_stores_config(stores_cfg_path)
-    enabled_stores = set(stores_cfg.get("enabled_stores", ["lidl", "kaufland", "tesco", "billa"]))
+    enabled_stores = set(stores_cfg.get("enabled_stores", ["lidl", "kaufland", "tesco", "billa", "kraj"]))
     owned_cards = set(stores_cfg.get("owned_loyalty_cards", []))
     zlacnene_pages = max_pages_override or int(stores_cfg.get("zlacnene_max_pages", 5))
     cache_ttl = int(stores_cfg.get("cache_ttl_hours", 12))
@@ -136,6 +136,7 @@ def run_scrape_pipeline(
         KimbinoAdapter(),
         KompasZliavAdapter(),
         ZlacneneAdapter(max_pages=zlacnene_pages),
+        KrajAdapter(),
     ]
 
     all_offers: list[Offer] = []
@@ -224,9 +225,9 @@ def export_static_bundle(
 ) -> Path:
     """Export latest DB run, watchlist, and offers into a static JSON bundle for GitHub Pages."""
     stores_cfg = load_stores_config(stores_cfg_path)
-    default_stores = list(stores_cfg.get("enabled_stores", ["lidl", "kaufland", "tesco", "billa"]))
+    default_stores = list(stores_cfg.get("enabled_stores", ["lidl", "kaufland", "tesco", "billa", "kraj"]))
     default_cards = list(
-        stores_cfg.get("owned_loyalty_cards", ["Lidl Plus", "Kaufland Card", "Clubcard", "Billa Bonus"])
+        stores_cfg.get("owned_loyalty_cards", ["Lidl Plus", "Kaufland Card", "Clubcard", "Billa Bonus", "Karta KRAJ"])
     )
     watchlist = load_watchlist(watchlist_path) if Path(watchlist_path).exists() else []
 

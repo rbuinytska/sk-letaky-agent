@@ -285,3 +285,62 @@ def test_export_static_bundle_and_root_routes(tmp_path: Path) -> None:
     client = _seed_app(tmp_path)
     assert client.get("/styles.css").status_code == 200
     assert client.get("/app.js").status_code == 200
+
+
+def test_kraj_store_and_karta_kraj_filtering(tmp_path: Path) -> None:
+    db_path = tmp_path / "letaky_kraj.db"
+    stores_path = tmp_path / "stores.yaml"
+    watchlist_path = tmp_path / "watchlist.yaml"
+    stores_path.write_text(
+        "enabled_stores:\n  - kraj\nowned_loyalty_cards:\n  - \"Karta KRAJ\"\n",
+        encoding="utf-8",
+    )
+    watchlist_path.write_text(
+        "items:\n  - id: smotana\n    name_ru: Smotana\n    include_keywords: [smotana]\n    preferred_unit: kg\n",
+        encoding="utf-8",
+    )
+    offer = Offer(
+        store="kraj",
+        source_name="kraj_pdf",
+        source_url="https://www.krajpotravin.sk/aktualna-ponuka",
+        raw_name="Rajo smotana kyslá, 250 g",
+        normalized_name=strip_diacritics("Rajo smotana kyslá, 250 g"),
+        pack_value=250.0,
+        pack_unit="g",
+        price_promo_eur=0.89,
+        price_loyalty_eur=0.69,
+        loyalty_program="Karta KRAJ",
+        effective_price_eur=0.69,
+        printed_unit_price_eur=2.76,
+        printed_unit_price_base="kg",
+        unit_price_eur=2.76,
+        unit_price_base="kg",
+        fetched_at="2026-12-04T15:00:00",
+        category="dairy",
+    )
+    summary = RunSummary(
+        run_id="run_kraj_1",
+        started_at="2026-12-04T15:00:00",
+        finished_at="2026-12-04T15:00:02",
+        total_offers=1,
+        store_statuses=[StoreRunStatus(store="kraj", adapter="kraj_pdf:1", status="ok", offers_count=1)],
+    )
+    with OfferDatabase(db_path) as db:
+        db.save_run(summary, [offer])
+
+    client = TestClient(
+        create_app(
+            db_path=db_path,
+            stores_cfg_path=stores_path,
+            watchlist_path=watchlist_path,
+            web_dir=Path("web"),
+        )
+    )
+    res_with_card = client.get("/api/offers", params={"store": "kraj"}).json()
+    assert res_with_card["count"] == 1
+    assert res_with_card["items"][0]["effective_price_eur"] == 0.69
+
+    client.put("/api/settings", json={"owned_loyalty_cards": []})
+    res_no_card = client.get("/api/offers", params={"store": "kraj"}).json()
+    assert res_no_card["items"][0]["effective_price_eur"] == 0.89
+

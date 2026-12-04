@@ -46,6 +46,7 @@
   --tesco: #00539f;
   --billa: #e2a400;
   --billa-text: #2b2000;
+  --kraj: #15803d;
 
   --r-sm: 8px;
   --r-md: 12px;
@@ -457,6 +458,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .store-kaufland { background: var(--kaufland); }
 .store-tesco { background: var(--tesco); }
 .store-billa { background: var(--billa); color: var(--billa-text); }
+.store-kraj { background: var(--kraj); }
 
 .chip {
   display: inline-flex;

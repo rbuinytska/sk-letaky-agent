@@ -12,6 +12,7 @@ LOYALTY_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bkaufland\s*card\b|\bk[\s-]?card\b", re.I), "Kaufland Card"),
     (re.compile(r"\bclub\s*card\b", re.I), "Clubcard"),
     (re.compile(r"\bbilla\s*(?:bonus(?:\s*card)?|card)\b", re.I), "Billa Bonus"),
+    (re.compile(r"\bkarta\s*kraj\b|\bs\s+kartou\s+kraj\b", re.I), "Karta KRAJ"),
     (re.compile(r"\bs\s+(?:kartou|aplikaciou|appkou)\b", re.I), "Loyalty Card"),
 ]
 
@@ -20,6 +21,7 @@ STORE_DEFAULT_LOYALTY: dict[str, str] = {
     "kaufland": "Kaufland Card",
     "tesco": "Clubcard",
     "billa": "Billa Bonus",
+    "kraj": "Karta KRAJ",
 }
 
 
@@ -32,17 +34,19 @@ def strip_diacritics(text: str) -> str:
     return re.sub(r"(\d),\s+(\d)", r"\1,\2", collapsed)
 
 
-def parse_price_eur(text: str | float | int | None) -> float | None:
-    """Parse Slovak/EU euro price strings like '2,99 €', '1 299,00', or '0.89'."""
+def parse_price_eur(text: str | float | int | None, precision: int | None = 2) -> float | None:
+    """Parse Slovak/EU euro price strings like '2,99 €', '13,980 €', or '0.89'."""
     if text is None:
         return None
     if isinstance(text, (int, float)):
         val = float(text)
-        return round(val, 2) if val > 0 else None
+        if val <= 0:
+            return None
+        return round(val, precision) if precision is not None else val
 
     cleaned = str(text).replace("\xa0", " ").strip()
-    # Match number with comma or dot decimal (e.g. 12,99 or 2.99)
-    m = re.search(r"(\d{1,4}(?:[ \u00a0]\d{3})*[,.]\d{1,2}|\d{1,4})\s*€?", cleaned)
+    # Match number with comma or dot decimal (e.g. 12,99, 2.99, or 13,980)
+    m = re.search(r"(\d{1,4}(?:[ \u00a0]\d{3})*[,.]\d{1,3}|\d{1,4})\s*€?", cleaned)
     if not m:
         return None
     num_str = m.group(1).replace(" ", "").replace("\u00a0", "").replace(",", ".")
@@ -50,7 +54,9 @@ def parse_price_eur(text: str | float | int | None) -> float | None:
         val = float(num_str)
     except ValueError:
         return None
-    return round(val, 2) if val > 0 else None
+    if val <= 0:
+        return None
+    return round(val, precision) if precision is not None else val
 
 
 @dataclass(frozen=True)
@@ -153,13 +159,13 @@ def parse_pack_size(text: str) -> PackInfo | None:
 
 
 _PRINTED_UNIT_RE = re.compile(
-    r"(?:(?:1\s*)?(kg|l|ks|kotucik|kus|rolka|rola)\s*=\s*(\d+[,.]\d{2})\s*€?)|(?:(\d+[,.]\d{2})\s*€?\s*/\s*(?:1\s*)?(kg|l|ks|kotucik|kus|rolka|rola))",
+    r"(?:(?:1\s*)?(kg|l|ks|kotucik|kus|rolka|rola)\s*=\s*(\d+[,.]\d{2,3})\s*€?)|(?:(\d+[,.]\d{2,3})\s*€?\s*/\s*(?:1\s*)?(kg|l|ks|kotucik|kus|rolka|rola))",
     re.I,
 )
 
 
 def parse_printed_unit_price(text: str) -> tuple[float | None, str | None]:
-    """Parse printed unit price like '1 kg = 5,98 €', '5,98 €/kg', or '1 kotúčik = 0,32'."""
+    """Parse printed unit price like '1 kg = 5,98 €', '1 kg = 13,980 €', or '5,98 €/kg'."""
     if not text:
         return None, None
     norm = strip_diacritics(text.replace("\xa0", " "))
@@ -170,7 +176,7 @@ def parse_printed_unit_price(text: str) -> tuple[float | None, str | None]:
     m = matches[-1]
     raw_base = (m.group(1) or m.group(4) or "").lower()
     base = "ks" if raw_base in {"ks", "kotucik", "kus", "rolka", "rola"} else raw_base
-    price = parse_price_eur(m.group(2) or m.group(3))
+    price = parse_price_eur(m.group(2) or m.group(3), precision=3)
     return price, base
 
 
@@ -235,12 +241,13 @@ def compute_effective_and_unit_price(
 
 
 _DATE_RANGE_RE = re.compile(
-    r"(\d{1,2})\.(\d{1,2})\.(?:(\d{4}))?\s*[-–]\s*(\d{1,2})\.(\d{1,2})\.(\d{4})"
+    r"(\d{1,2})\.\s*(\d{1,2})\.\s*(?:(\d{4}))?\s*(?:[-–]|\bdo\b)\s*(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})",
+    re.I,
 )
 
 
 def parse_sk_date_range(text: str) -> tuple[str | None, str | None]:
-    """Parse Slovak date range like '30.11.2026 - 06.12.2026' or '30.11. - 6.12.2026'."""
+    """Parse Slovak date range like '30.11.2026 - 06.12.2026' or 'od 3. 12. do 9. 12. 2026'."""
     if not text:
         return None, None
     m = _DATE_RANGE_RE.search(text.replace("\xa0", " "))
@@ -255,7 +262,7 @@ def parse_sk_date_range(text: str) -> tuple[str | None, str | None]:
 _CATEGORY_RULES: list[tuple[str, tuple[str, ...]]] = [
     ("meat", ("kurac", "bravc", "hovadz", "morcac", "kacac", "maso", "sunka", "klobas", "salam", "slanina", "losos", "tuniak", "ryb", "pstruh", "kapor", "filety", "rezen", "krkovick", "stehno", "kare")),
     ("dairy", ("mlieko", "maslo", "syr", "eidam", "gouda", "emental", "jogurt", "tvaroh", "smotana", "kefir", "bryndza", "niva", "hermelin", "vajcia", "mozzarella", "parmezan")),
-    ("produce", ("banany", "jablk", "hrusky", "pomaranc", "mandarink", "citron", "hrozno", "jahody", "kiwi", "mango", "paradajk", "uhork", "paprika", "zemiaky", "cibula", "cesnak", "mrkva", "salat", "kapusta", "brokolica", "avokado", "ovocie", "zelenina")),
+    ("produce", ("banany", "jablk", "hrusky", "pomaranc", "mandarink", "citron", "grapefruit", "hrozno", "jahody", "kiwi", "mango", "paradajk", "rajciak", "uhork", "paprika", "zemiaky", "bataty", "cibula", "cesnak", "mrkva", "salat", "kapusta", "brokolica", "avokado", "ovocie", "zelenina")),
     ("bakery_grocery", ("chlieb", "pecivo", "rozok", "kaizerk", "croissant", "bageta", "muka", "cukor", "ryza", "cestoviny", "spagety", "penne", "olej", "ocot", "sol", "ovsene", "vlocky", "fazula", "sosovica", "konzerv", "kečup", "kecup", "horcica")),
     ("drinks", ("kava", "espresso", "caj", "voda", "mineralk", "dzus", "limonad", "cola", "kofola", "pivo", "vino", "prosecco", "napoj", "sirup")),
     ("sweets", ("cokolad", "keks", "susienk", "oblatk", "cukrik", "bonbon", "mikulas", "kalendar", "lentilk", "nutella", "dezert", "zmrzlin", "chips", "lupienk", "orechy")),
