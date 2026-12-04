@@ -1,4 +1,4 @@
-name: Update Flyers & Deploy PWA (GitHub Pages + Vercel)
+name: Update Flyers & Deploy PWA to Vercel
 
 on:
   schedule:
@@ -11,18 +11,13 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: "pages"
+  group: "deploy"
   cancel-in-progress: true
 
 jobs:
   build-and-deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -40,19 +35,7 @@ jobs:
       - name: Fetch Slovak flyers and generate web/data/latest.json
         run: python -m src.cli run --no-cache
 
-      - name: Setup GitHub Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload PWA artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: "web"
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
-
-      # Vercel serves the same static web/ folder with the freshly scraped data.
+      # Vercel serves the static web/ folder with the freshly scraped data.
       # The project is not connected to Git on purpose: a Git build would ship the
       # stale web/data/latest.json from the repo instead of today's scrape.
       - name: Deploy to Vercel
@@ -61,8 +44,8 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
-          if [ -z "$VERCEL_TOKEN" ]; then
-            echo "::warning::VERCEL_TOKEN secret is not set; skipping the Vercel deploy."
-            exit 0
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::error::Set the VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID repository secrets."
+            exit 1
           fi
           npx --yes vercel@68 deploy web --prod --yes --token "$VERCEL_TOKEN"

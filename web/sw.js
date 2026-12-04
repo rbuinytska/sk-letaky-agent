@@ -1,4 +1,4 @@
-const CACHE_NAME = "sk-letaky-v13";
+const CACHE_NAME = "sk-letaky-v14";
 const SHELL_ASSETS = [
   "./",
   "./index.html",

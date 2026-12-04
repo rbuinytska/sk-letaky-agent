@@ -2,21 +2,20 @@
 
 Агент собирает актуальные акционные предложения для **Lidl, Kaufland, Tesco и Billa** в Словакии, нормализует фасовки (включая мультипаки `6 × 1,5 l` и словацкие единицы `30 kusov`, `20 kotúčikov`), пересчитывает цену за `1 kg / 1 l / 1 ks`, учитывает карты лояльности и работает как **PWA-приложение** (с оффлайном, светлой/тёмной темой и режимом *«Som v obchode»*).
 
-## Бесплатный запуск 24/7 на GitHub Pages (0 €/мес)
+## Бесплатный запуск 24/7 на Vercel (0 €/мес)
 
-Приложение умеет работать полностью статически на **GitHub Pages**, а **GitHub Actions** ([update-and-deploy.yml](.github/workflows/update-and-deploy.yml)) автоматически обновляет цены **каждое утро (06:00 UTC)**:
+Сайт: **https://sk-letaky.vercel.app**
 
-1. Создайте репозиторий на GitHub и запушьте в него папку `sk-letaky-agent` в ветку `main`:
-   ```powershell
-   cd C:\Users\buinytskar\.gemini\antigravity\scratch\sk-letaky-agent
-   git init -b main
-   git add .
-   git commit -m "Initial SK Letaky PWA"
-   git remote add origin https://github.com/<ВАШ-ЛОГИН>/sk-letaky-agent.git
-   git push -u origin main
-   ```
-2. В настройках репозитория на GitHub откройте **Settings → Pages → Build and deployment → Source** и выберите **GitHub Actions**.
-3. Откройте вкладку **Actions** и дождитесь зелёной галочки — вы получите постоянную HTTPS-ссылку `https://<ВАШ-ЛОГИН>.github.io/sk-letaky-agent/`, которую можно установить на главный экран телефона (Android/iPhone).
+Приложение полностью статическое (папка `web/`). **GitHub Actions** ([update-and-deploy.yml](.github/workflows/update-and-deploy.yml)) **каждое утро (06:00 UTC)** и при каждом пуше в `main` запускает парсер и выкладывает `web/` со свежим `web/data/latest.json` на Vercel.
+
+Проект на Vercel специально **не подключён к Git**: сборка из репозитория выложила бы устаревший `latest.json`, а свежие цены появляются только во время прогона Actions.
+
+Нужны три секрета в **Settings → Secrets and variables → Actions**:
+- `VERCEL_TOKEN` — токен с https://vercel.com/account/tokens (scope: команда, где лежит проект);
+- `VERCEL_ORG_ID` — ID команды Vercel (`team_…`);
+- `VERCEL_PROJECT_ID` — ID проекта `sk-letaky` (`prj_…`, виден в Project Settings → General).
+
+Если у токена истёк срок, шаг «Deploy to Vercel» упадёт — создайте новый токен и замените секрет `VERCEL_TOKEN`.
 
 ## Локальный запуск (по желанию)
 

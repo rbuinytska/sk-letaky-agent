@@ -248,7 +248,7 @@ def export_static_bundle(
     watchlist_path: str | Path = "config/watchlist.yaml",
     out_path: str | Path = "web/data/latest.json",
 ) -> Path:
-    """Export latest DB run, watchlist, and offers into a static JSON bundle for GitHub Pages."""
+    """Export latest DB run, watchlist, and offers into a static JSON bundle for the hosted PWA."""
     stores_cfg = load_stores_config(stores_cfg_path)
     default_stores = list(stores_cfg.get("enabled_stores", ["lidl", "kaufland", "tesco", "billa", "kraj"]))
     default_cards = list(
