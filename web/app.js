@@ -297,7 +297,7 @@ function updateThemeButton() {
   const btn = document.getElementById("btn-theme");
   btn.title = label;
   btn.setAttribute("aria-label", label);
-  document.getElementById("meta-theme-color")?.setAttribute("content", isDark ? "#16191a" : "#f7f8f6");
+  document.getElementById("meta-theme-color")?.setAttribute("content", isDark ? "#12110f" : "#f4efe4");
 }
 
 function toggleTheme() {
@@ -800,7 +800,7 @@ function renderWatchlistCards(d) {
         .join("");
 
       return `
-        <article class="offer-card ${item.target_hit ? "target-hit" : ""} ${item.in_basket ? "" : "is-off"}">
+        <article class="offer-card edge-${esc(b.store)} ${item.target_hit ? "target-hit" : ""} ${item.in_basket ? "" : "is-off"}">
           <div class="card-media-row">
             ${renderThumb(b, false)}
             <div class="card-media-body">
@@ -928,7 +928,7 @@ function renderInStoreLists(d) {
         .join("");
 
       return `
-        <div class="card store-list-card">
+        <div class="card store-list-card edge-${esc(store)}">
           <div class="store-list-head">
             <h2>${storeBadge(store)} <span class="num" style="font-size:13px;color:var(--muted)">${done}/${items.length}</span></h2>
             <span class="num">~${fmtPrice(subtotal)}</span>
@@ -969,7 +969,7 @@ function renderTopDiscounts(d) {
         o.discount_pct ||
         (o.price_regular_eur ? Math.round((1 - o.effective_price_eur / o.price_regular_eur) * 100) : null);
       return `
-      <article class="offer-card">
+      <article class="offer-card edge-${esc(o.store)}">
         <div class="card-media-row">
           ${renderThumb(o, false)}
           <div class="card-media-body">
@@ -1106,7 +1106,7 @@ function runSearch() {
       const unitBase = o.unit_price_base || "kg";
       const quickKeyword = o.normalized_name.split(",")[0].split(" ").slice(0, 3).join(" ");
       return `
-        <article class="offer-card">
+        <article class="offer-card edge-${esc(o.store)}">
           <div class="card-media-row">
             ${renderThumb(o, false)}
             <div class="card-media-body">
@@ -1467,6 +1467,59 @@ function bindEvents() {
   window.addEventListener("offline", updateOnlineStatus);
 }
 
+// ---------- Onboarding ----------
+const ONBOARDING_KEY = "sk_letaky_onboarded";
+
+function initOnboarding() {
+  const root = document.getElementById("onboarding");
+  const track = document.getElementById("ob-track");
+  const dots = [...document.querySelectorAll("#ob-dots span")];
+  const next = document.getElementById("ob-next");
+  const slides = [...track.querySelectorAll(".ob-slide")];
+  let current = 0;
+
+  const setCurrent = (idx) => {
+    current = Math.max(0, Math.min(slides.length - 1, idx));
+    dots.forEach((d, i) => d.classList.toggle("active", i === current));
+    next.textContent = current === slides.length - 1 ? "Začať nakupovať" : "Ďalej";
+  };
+  const goTo = (idx) => {
+    setCurrent(idx);
+    track.scrollTo({ left: current * track.clientWidth, behavior: "smooth" });
+  };
+  const close = () => {
+    root.classList.add("hidden");
+    document.body.classList.remove("no-scroll");
+    try { localStorage.setItem(ONBOARDING_KEY, "1"); } catch (e) {}
+  };
+  const open = () => {
+    root.classList.remove("hidden");
+    document.body.classList.add("no-scroll");
+    track.scrollLeft = 0;
+    setCurrent(0);
+    next.focus();
+  };
+
+  let scrollTimer;
+  track.addEventListener("scroll", () => {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => setCurrent(Math.round(track.scrollLeft / track.clientWidth)), 60);
+  });
+  next.addEventListener("click", () => (current === slides.length - 1 ? close() : goTo(current + 1)));
+  document.getElementById("ob-skip").addEventListener("click", close);
+  document.getElementById("btn-show-onboarding")?.addEventListener("click", open);
+  document.addEventListener("keydown", (e) => {
+    if (root.classList.contains("hidden")) return;
+    if (e.key === "Escape") close();
+    else if (e.key === "ArrowRight") goTo(current + 1);
+    else if (e.key === "ArrowLeft") goTo(current - 1);
+  });
+
+  let seen = false;
+  try { seen = localStorage.getItem(ONBOARDING_KEY) === "1"; } catch (e) {}
+  if (!seen) open();
+}
+
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch((err) => console.warn("SW register failed:", err));
 }
@@ -1474,4 +1527,5 @@ if ("serviceWorker" in navigator) {
 updateThemeButton();
 updateOnlineStatus();
 bindEvents();
+initOnboarding();
 detectBackendAndLoad();
