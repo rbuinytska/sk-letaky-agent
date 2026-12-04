@@ -260,13 +260,13 @@ def parse_sk_date_range(text: str) -> tuple[str | None, str | None]:
 
 
 _CATEGORY_RULES: list[tuple[str, tuple[str, ...]]] = [
-    ("meat", ("kurac", "bravc", "hovadz", "morcac", "kacac", "maso", "sunka", "klobas", "salam", "slanina", "losos", "tuniak", "ryb", "pstruh", "kapor", "filety", "rezen", "krkovick", "stehno", "kare")),
-    ("dairy", ("mlieko", "maslo", "syr", "eidam", "gouda", "emental", "jogurt", "tvaroh", "smotana", "kefir", "bryndza", "niva", "hermelin", "vajcia", "mozzarella", "parmezan")),
-    ("produce", ("banany", "jablk", "hrusky", "pomaranc", "mandarink", "citron", "grapefruit", "hrozno", "jahody", "kiwi", "mango", "paradajk", "rajciak", "uhork", "paprika", "zemiaky", "bataty", "cibula", "cesnak", "mrkva", "salat", "kapusta", "brokolica", "avokado", "ovocie", "zelenina")),
-    ("bakery_grocery", ("chlieb", "pecivo", "rozok", "kaizerk", "croissant", "bageta", "muka", "cukor", "ryza", "cestoviny", "spagety", "penne", "olej", "ocot", "sol", "ovsene", "vlocky", "fazula", "sosovica", "konzerv", "kečup", "kecup", "horcica")),
-    ("drinks", ("kava", "espresso", "caj", "voda", "mineralk", "dzus", "limonad", "cola", "kofola", "pivo", "vino", "prosecco", "napoj", "sirup")),
-    ("sweets", ("cokolad", "keks", "susienk", "oblatk", "cukrik", "bonbon", "mikulas", "kalendar", "lentilk", "nutella", "dezert", "zmrzlin", "chips", "lupienk", "orechy")),
-    ("household", ("toaletny papier", "utierk", "servitk", "praci", "avivaz", "kapsule na pranie", "cistic", "jar ", "saponat", "mydlo", "sampon", "sprchov", "pasta", "plienk", "vlozky", "kapsuly")),
+    ("meat", ("kurac", "bravc", "hovadz", "morcac", "kacac", "maso", "sunka", "parky", "sekana", "pasteta", "klobas", "salam", "slanina", "losos", "tuniak", "ryb", "pstruh", "kapor", "filety", "rezen", "krkovick", "stehno", "kare")),
+    ("dairy", ("mlieko", "maslo", "syr", "eidam", "gouda", "emental", "jogurt", "tvaroh", "smotana", "kefir", "bryndza", "niva", "hermelin", "vajcia", "mozzarella", "parmezan", "palmarin", "hera", "margar")),
+    ("produce", ("banany", "jablk", "hrusky", "pomaranc", "mandarink", "citron", "grapefruit", "pomelo", "hrozno", "jahody", "kiwi", "mango", "paradajk", "rajciak", "uhork", "paprika", "zemiaky", "bataty", "cibula", "cesnak", "mrkva", "salat", "kapusta", "brokolica", "hokaido", "tekvica", "avokado", "ovocie", "zelenina")),
+    ("bakery_grocery", ("chlieb", "pecivo", "rozok", "kaizerk", "croissant", "donut", "bageta", "muka", "cukor", "ryza", "cestoviny", "spagety", "penne", "olej", "ocot", "sol", "ovsene", "vlocky", "fazula", "sosovica", "olivy", "grissini", "konzerv", "kecup", "horcica")),
+    ("drinks", ("kava", "espresso", "caj", "voda", "mineralk", "mattoni", "gemerka", "budis", "rajec", "baldovska", "dzus", "limonad", "cola", "kofola", "pivo", "vino", "prosecco", "vermouth", "vodka", "tequila", "becherovka", "rum", "gin", "liker", "borovicka", "marhulovica", "napoj", "sirup")),
+    ("sweets", ("cokolad", "keks", "susienk", "oblatk", "cukrik", "bonbon", "mikulas", "kalendar", "lentilk", "nutella", "dezert", "zmrzlin", "chips", "lupienk", "orechy", "kesu", "pistacie", "mandle", "tycink", "pernik")),
+    ("household", ("toalet", "papier", "utierk", "servitk", "praci", "avivaz", "kapsule na pranie", "cistic", "jar ", "saponat", "mydlo", "sampon", "sprchov", "pasta", "zubn", "plienk", "vlozky", "tampon", "deodorant", "kapsuly")),
 ]
 
 

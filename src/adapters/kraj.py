@@ -456,7 +456,7 @@ def _parse_page_offers(
                 valid_from=valid_from,
                 valid_to=valid_to,
                 fetched_at=fetched_at,
-                category=classify_category(raw_name),
+                category=classify_category(norm_name),
                 promo_note=promo_note,
                 image_url=None,
             )

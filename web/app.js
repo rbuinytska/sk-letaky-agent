@@ -194,8 +194,48 @@ function storeBadge(store) {
   return `<span class="badge store-${esc(store)}">${esc(STORE_LABELS[store] || store)}</span>`;
 }
 
+const ICON_RULES = [
+  [/vajc/, "🥚"],
+  [/tuniak|losos|ryb|kapor|pstruh/, "🐟"],
+  [/kurac|sliepk|morcac|kacac/, "🍗"],
+  [/voda|mineralk|mattoni|gemerka|budis|rajec|baldovska/, "💧"],
+  [/pivo|radler/, "🍺"],
+  [/strongbow|cider/, "🍏"],
+  [/vino|prosecco|vermouth|sekt/, "🍷"],
+  [/vodka|tequila|becherovka|rum|gin|liker|borovicka|marhulovica/, "🥃"],
+  [/kava|espresso|cappuc|nescafe/, "☕"],
+  [/cola|kofola|sprite|fanta|limonad/, "🥤"],
+  [/kubik|dzus|sirup/, "🧃"],
+  [/chlieb|bageta|rozok|kaizerk|pecivo/, "🥖"],
+  [/croissant|donut|siska|kolac/, "🥐"],
+  [/jablk/, "🍎"],
+  [/banan/, "🍌"],
+  [/mandarink|pomaranc|grapefruit|pomelo|citron/, "🍊"],
+  [/mrkva|petrzlen/, "🥕"],
+  [/rajciak|paradajk/, "🍅"],
+  [/zemiaky|bataty/, "🥔"],
+  [/salat|kapusta|uhork|paprika|brokolica/, "🥬"],
+  [/maslo|syr|eidam|gouda|emental|mozzarella|bryndza|niva|hermelin|tofu/, "🧀"],
+  [/smotana|jogurt|tvaroh|mlieko|kefir/, "🥛"],
+  [/cokolad|tycink|susienk|pernik|oblatk|cukrik|keks|lentilk/, "🍫"],
+  [/tampon|vlozk|deodorant|sampon|sprchov|mydlo/, "🧴"],
+  [/toalet|papier|utierk/, "🧻"],
+  [/praci|avivaz|jar |saponat|cistic|kapsul/, "🫧"],
+  [/kesu|orech|pistaci|mandl|chips|lupienk/, "🥜"],
+  [/olivy|kecup|fazul|cestoviny|ryza|muka|cukor|olej/, "🫙"],
+];
+
+function pickOfferIcon(offer) {
+  const norm = offer?.normalized_name || stripDiacritics(offer?.raw_name || "");
+  for (const [re, ico] of ICON_RULES) {
+    if (re.test(norm)) return ico;
+  }
+  return CAT_EMOJI[offer?.category] || "🛒";
+}
+
 function renderThumb(offer, small = false) {
-  const emoji = CAT_EMOJI[offer?.category] || "🛒";
+  const emoji = pickOfferIcon(offer);
+  const catCls = ` cat-${esc(offer?.category || "other")}`;
   const smClass = small ? " thumb-sm" : "";
   if (offer?.image_url) {
     const caption = `${offer.raw_name || ""} — ${fmtPrice(offer.effective_price_eur)}`;
@@ -205,10 +245,10 @@ function renderThumb(offer, small = false) {
            data-caption="${esc(caption)}"
            alt="${esc(offer.raw_name || "")}" loading="lazy"
            onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">
-      <div class="thumb-fallback${smClass}" style="display:none">${emoji}</div>
+      <div class="thumb-fallback${catCls}${smClass}" style="display:none">${emoji}</div>
     `;
   }
-  return `<div class="thumb-fallback${smClass}">${emoji}</div>`;
+  return `<div class="thumb-fallback${catCls}${smClass}">${emoji}</div>`;
 }
 
 function updateOnlineStatus() {
@@ -672,11 +712,17 @@ function renderRouteSummary(d) {
         : `<div class="route-alt" style="border:none;margin:6px 0 0;padding:0">Žiadne údaje pre zapnuté obchody.</div>`
     }
     ${
-      showAlt
+      showAlt || primary
         ? `
       <div class="route-alt">
-        <span>Len 1 obchod: <strong>${esc(STORE_LABELS[bestSingle[0]] || bestSingle[0])}</strong></span>
-        <span class="num">${bestSingle[1].covered}/${total} pol. · ~${fmtPrice(bestSingle[1].total)}</span>
+        <div class="route-alt-info">
+          ${
+            showAlt
+              ? `<span>Len 1 obchod: <strong>${esc(STORE_LABELS[bestSingle[0]] || bestSingle[0])}</strong> · <span class="num">${bestSingle[1].covered}/${total} pol. · ~${fmtPrice(bestSingle[1].total)}</span></span>`
+              : ""
+          }
+        </div>
+        ${primary ? `<button id="btn-go-instore" class="route-cta" type="button">Zoznam v obchode →</button>` : ""}
       </div>
     `
         : ""
@@ -1002,6 +1048,7 @@ function runSearch() {
 
   document.getElementById("search-meta").textContent =
     totalCount > 100 ? `${totalCount} ponúk · zobrazených prvých 100` : `${totalCount} ponúk`;
+  updateFilterBadge();
   const container = document.getElementById("search-results");
   if (!items.length) {
     container.innerHTML = `<div class="card full-span empty-state">Nič sa nenašlo.<br>Skúste iný výraz (maslo, syr, káva) alebo menej filtrov.</div>`;
@@ -1157,20 +1204,57 @@ async function triggerRefresh() {
   }
 }
 
+function updateFilterBadge() {
+  const badge = document.getElementById("active-filters-badge");
+  if (!badge) return;
+  let count = 0;
+  if (document.getElementById("search-max-price").value.trim()) count += 1;
+  if (document.getElementById("search-sort").value !== "unit_price") count += 1;
+  if (document.getElementById("search-only-active").checked) count += 1;
+  if (document.getElementById("search-only-discounted").checked) count += 1;
+  if (document.getElementById("search-only-loyalty").checked) count += 1;
+  if (count > 0) {
+    badge.textContent = String(count);
+    badge.classList.remove("hidden");
+  } else {
+    badge.classList.add("hidden");
+  }
+}
+
 function bindEvents() {
   document.getElementById("btn-theme").addEventListener("click", toggleTheme);
 
   document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
-      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-      btn.classList.add("active");
       const tab = btn.dataset.tab;
+      document.querySelectorAll(".nav-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === tab);
+      });
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
       document.getElementById(`tab-${tab}`).classList.add("active");
       window.scrollTo(0, 0);
       if (tab === "search") runSearch();
     });
   });
+
+  document.getElementById("route-summary").addEventListener("click", (e) => {
+    const cta = e.target.closest("#btn-go-instore");
+    if (!cta) return;
+    document.querySelectorAll(".seg-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.submode === "instore");
+    });
+    document.querySelectorAll(".submode").forEach((m) => m.classList.remove("active"));
+    document.getElementById("submode-instore").classList.add("active");
+  });
+
+  const btnToggleFilters = document.getElementById("btn-toggle-filters");
+  const searchExtras = document.getElementById("search-extras");
+  if (btnToggleFilters && searchExtras) {
+    btnToggleFilters.addEventListener("click", () => {
+      const isOpen = searchExtras.classList.toggle("is-open");
+      btnToggleFilters.setAttribute("aria-expanded", String(isOpen));
+    });
+  }
 
   document.querySelectorAll(".seg-btn").forEach((btn) => {
     btn.addEventListener("click", () => {

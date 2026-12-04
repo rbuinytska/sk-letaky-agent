@@ -33,6 +33,24 @@
           <p id="last-updated" class="subtitle">Načítavam údaje...</p>
         </div>
       </div>
+      <nav class="top-nav" role="navigation" aria-label="Hlavná navigácia">
+        <button class="nav-btn active" data-tab="basket" type="button">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.3 11.6a1.6 1.6 0 0 0 1.6 1.3h9a1.6 1.6 0 0 0 1.6-1.2L21.5 7H5.9"/></svg>
+          <span>Košík</span>
+        </button>
+        <button class="nav-btn" data-tab="search" type="button">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span>Hľadať</span>
+        </button>
+        <button class="nav-btn" data-tab="deals" type="button">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg>
+          <span>Zľavy</span>
+        </button>
+        <button class="nav-btn" data-tab="settings" type="button">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-6M4 10V4M12 20v-8M12 8V4M20 20v-4M20 12V4M2 14h4M10 8h4M18 16h4"/></svg>
+          <span>Nastavenia</span>
+        </button>
+      </nav>
       <div class="topbar-actions">
         <button id="btn-theme" class="btn btn-icon" type="button" title="Prepnúť tému" aria-label="Prepnúť tému">
           <svg class="ico ico-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.1A8.5 8.5 0 0 1 9.9 3.5a8.5 8.5 0 1 0 10.6 10.6z"/></svg>
@@ -77,9 +95,16 @@
       <!-- TAB 2: SEARCH -->
       <section id="tab-search" class="tab-panel">
         <div class="card search-controls">
-          <div class="search-box">
-            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input id="search-input" type="search" placeholder="Maslo, mlieko, káva…" autocomplete="off" aria-label="Hľadať ponuky">
+          <div class="search-top-row">
+            <div class="search-box">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input id="search-input" type="search" placeholder="Maslo, mlieko, káva…" autocomplete="off" aria-label="Hľadať ponuky">
+            </div>
+            <button id="btn-toggle-filters" class="btn btn-secondary filter-toggle-btn" type="button" aria-expanded="false" aria-controls="search-extras">
+              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+              <span>Filtre</span>
+              <span id="active-filters-badge" class="filter-count hidden"></span>
+            </button>
           </div>
           <div class="filter-row">
             <div class="pills" id="search-cat-pills">
@@ -94,13 +119,13 @@
             </div>
             <div class="pills" id="search-store-pills">
               <button class="pill active" data-store="" type="button">Všetky obchody</button>
-              <button class="pill" data-store="lidl" type="button">Lidl</button>
-              <button class="pill" data-store="kaufland" type="button">Kaufland</button>
-              <button class="pill" data-store="tesco" type="button">Tesco</button>
-              <button class="pill" data-store="billa" type="button">Billa</button>
-              <button class="pill" data-store="kraj" type="button">Kraj</button>
+              <button class="pill" data-store="lidl" type="button"><span class="store-dot store-lidl"></span>Lidl</button>
+              <button class="pill" data-store="kaufland" type="button"><span class="store-dot store-kaufland"></span>Kaufland</button>
+              <button class="pill" data-store="tesco" type="button"><span class="store-dot store-tesco"></span>Tesco</button>
+              <button class="pill" data-store="billa" type="button"><span class="store-dot store-billa"></span>Billa</button>
+              <button class="pill" data-store="kraj" type="button"><span class="store-dot store-kraj"></span>Kraj</button>
             </div>
-            <div class="filter-extras">
+            <div class="filter-extras filter-extras-wrap" id="search-extras">
               <input id="search-max-price" type="number" step="0.5" min="0" placeholder="Max. €">
               <select id="search-sort">
                 <option value="unit_price">Najlacnejšie za jedn.</option>
